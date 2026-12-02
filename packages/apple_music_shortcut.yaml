@@ -1,0 +1,377 @@
+apple_music_shortcut:
+  # == PACKAGE: Apple Music Shortcut ==
+  # Automates Apple Music metadata scraping using file content detection (not URL pattern)
+
+
+  # ─── INPUT not defined in UI ─────────────────────────────────────────────
+  input_boolean:
+    apple_music_autosync_foxy_fm:
+      name: Auto-sync Apple Music to Foxy FM
+      icon: mdi:link-sync
+      initial: true
+
+    foxy_fm_autoplay_enabled:
+      name: Autoplay Enabled
+      icon: mdi:play-circle
+      initial: true
+
+  input_button:
+    auto_play_music_after_parsing:
+      name: Trigger Auto Playback (Post-Parse)
+      icon: mdi:music-check
+      
+  # ──────────────────────────────
+  # STEP 1: Shell commands to extract metadata from Apple Music URL
+  # ──────────────────────────────
+  # == PACKAGE: Apple Music Shortcut ==
+  # Apple Music metadata scraping — now supports song, album, playlist, and artist parsing
+
+  # ──────────────────────────────
+  # STEP 1: Shell commands
+  # ──────────────────────────────
+  shell_command:
+    save_apple_music_url: >-
+      bash -c 'echo "{{ states("input_text.apple_music_url") }}" > /config/packages/apple_music_shortcut/apple_music_url.txt'
+
+    download_apple_music_html: >-
+      bash -c 'echo "URL: {{ url }}" > /config/packages/apple_music_shortcut/debug_url.log &&
+              curl -s -A "Mozilla/5.0" "{{ url }}" > /config/packages/apple_music_shortcut/apple_test.txt 2>> /config/packages/apple_music_shortcut/debug_url.log'
+
+    extract_apple_music_title: >-
+      bash -c 'grep -oP "(?<=<title>)(.*?)(?=</title>)" /config/packages/apple_music_shortcut/apple_test.txt > /config/packages/apple_music_shortcut/apple_music_parsed.txt'
+
+  # ──────────────────────────────
+  # STEP 2: Run shell commands and refresh sensors
+  # ──────────────────────────────
+  script:
+
+
+    #end temp debug script
+    apple_music_run_shells:
+      alias: Apple Music – Run Shell Commands
+      sequence:
+        - variables:
+            music_url: "{{ states('input_text.apple_music_url') }}"
+
+        - action: shell_command.save_apple_music_url
+        - delay:
+            seconds: 0.5
+
+        - service: shell_command.download_apple_music_html
+          data:
+            url: "{{ music_url }}"
+        - delay:
+            seconds: 0.5
+
+        - action: shell_command.extract_apple_music_title
+        - delay:
+            seconds: 0.75
+
+        - action: homeassistant.update_entity
+          target:
+            entity_id:
+              - sensor.apple_music_metadata_raw
+              - sensor.apple_music_url
+
+        - action: script.apple_music_parse_and_assign
+
+
+    # ──────────────────────────────
+    # STEP 3: Parse and assign to helpers
+    # ──────────────────────────────
+    apple_music_parse_and_assign:
+      alias: Apple Music – Parse and Assign Metadata
+      sequence:
+        # Step 3.1: Clear all input_texts
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.apple_music_song_name
+            value: ""
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.apple_music_artist
+            value: ""
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.apple_music_album
+            value: ""
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.apple_music_playlist
+            value: ""
+
+        # Step 3.2: Read metadata
+        - variables:
+            metadata: "{{ states('sensor.apple_music_metadata_raw') }}"
+
+        # Step 3.3: Conditional parsing
+        - choose:
+            # 🎧 SONG FORMAT
+            - conditions: "{{ ' - Song by ' in metadata }}"
+              sequence:
+                - variables:
+                    title: "{{ metadata.split(' - Song by ')[0] | trim }}"
+                    artist: "{{ metadata.split(' - Song by ')[1].split(' - ')[0] | trim }}"
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_song_name
+                    value: "{{ title }}"
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_artist
+                    value: "{{ artist }}"
+
+            # 💿 ALBUM FORMAT
+            - conditions: "{{ ' - Album by ' in metadata }}"
+              sequence:
+                - variables:
+                    title: "{{ metadata.split(' - Album by ')[0] | trim }}"
+                    artist: "{{ metadata.split(' - Album by ')[1].split(' - ')[0] | trim }}"
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_album
+                    value: "{{ title }}"
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_artist
+                    value: "{{ artist }}"
+
+            # 🎶 PLAYLIST FORMAT – either "by [user]" or "- Playlist -", but not a song/album
+            - conditions: "{{ (
+                ' by ' in metadata and
+                'Song by' not in metadata and
+                'Album by' not in metadata and
+                'Playlist -' not in metadata
+              ) or (' - Playlist - ' in metadata) }}"
+              sequence:
+                - variables:
+                    playlist: >-
+                      {% if ' by ' in metadata and 'Song by' not in metadata and 'Album by' not in metadata %}
+                        {{ metadata.split(' by ')[0] | trim }}
+                      {% elif ' - Playlist - ' in metadata %}
+                        {{ metadata.split(' - Playlist - ')[0] | trim }}
+                      {% else %}
+                        ''
+                      {% endif %}
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_playlist
+                    value: "{{ playlist }}"
+
+
+            # 👤 ARTIST-ONLY FORMAT
+            - conditions: "{{ ' - Apple Music' in metadata and ' by ' not in metadata }}"
+              sequence:
+                - variables:
+                    artist: "{{ metadata.split(' - ')[0] | trim }}"
+                - action: input_text.set_value
+                  data:
+                    entity_id: input_text.apple_music_artist
+                    value: "{{ artist }}"
+
+        # Existing Apple Music parsing logic above...
+        # Final step: trigger sync
+        - action: script.sync_apple_music_to_foxy_fm
+
+        - alias: "Trigger auto-play evaluation after sync"
+          action: input_button.press
+          target:
+            entity_id: input_button.auto_play_music_after_parsing     
+
+    # ─── SCRIPT: SYNC TO FOXY FM ───────────────────────────────────
+
+    sync_apple_music_to_foxy_fm:
+      alias: Sync Apple Music Metadata to Foxy FM
+      mode: single
+      sequence:
+        - alias: "Check if autosync is enabled"
+          condition: state
+          entity_id: input_boolean.apple_music_autosync_foxy_fm
+          state: "on"
+
+        # Clear all Foxy FM input_texts in one action
+        - alias: "Clear all Foxy FM metadata inputs"
+          action: input_text.set_value
+          target:
+            entity_id:
+              - input_text.music_song
+              - input_text.music_artist
+              - input_text.music_album
+              - input_text.music_playlist
+          data:
+            value: ""
+
+        # Optional short delay to ensure UI stability
+        - delay: "00:00:00.3"
+
+        # Set each Foxy FM input_text with new Apple Music values
+        - alias: "Set song name"
+          action: input_text.set_value
+          target:
+            entity_id: input_text.music_song
+          data:
+            value: "{{ states('input_text.apple_music_song_name') }}"
+
+        - alias: "Set artist name"
+          action: input_text.set_value
+          target:
+            entity_id: input_text.music_artist
+          data:
+            value: "{{ states('input_text.apple_music_artist') }}"
+
+        - alias: "Set album name"
+          action: input_text.set_value
+          target:
+            entity_id: input_text.music_album
+          data:
+            value: "{{ states('input_text.apple_music_album') }}"
+
+        - alias: "Set playlist name"
+          action: input_text.set_value
+          target:
+            entity_id: input_text.music_playlist
+          data:
+            value: "{{ states('input_text.apple_music_playlist') }}"
+
+# ──────────────────────────────
+# STEP 4: Launch Foxy FM after parsing
+# ──────────────────────────────
+  automation:
+    - alias: Auto-Launch Foxy FM After Parsing
+      id: auto_launch_foxy_fm_after_parsing
+      mode: single
+
+      # ─── TRIGGER ───────────────────────────────────────────────
+      # Trigger only when parsing is complete and button is pressed
+      trigger:
+        - platform: state
+          entity_id: input_button.auto_play_music_after_parsing
+
+
+      # ─── CONDITIONS ─────────────────────────────────────────────
+      condition:
+        - condition: state
+          entity_id: input_boolean.foxy_fm_autoplay_enabled
+          state: "on"
+
+        - condition: or
+          conditions:
+
+            # ── Playlist ──
+            - condition: template
+              value_template: >
+                {{ states('input_text.music_playlist') | length > 0 }}
+
+            # ── Song + Artist ──
+            - condition: and
+              conditions:
+                - condition: template
+                  value_template: >
+                    {{ states('input_text.music_song') | length > 0 }}
+                - condition: template
+                  value_template: >
+                    {{ states('input_text.music_artist') | length > 0 }}
+
+            # ── Album + Artist ──
+            - condition: and
+              conditions:
+                - condition: template
+                  value_template: >
+                    {{ states('input_text.music_album') | length > 0 }}
+                - condition: template
+                  value_template: >
+                    {{ states('input_text.music_artist') | length > 0 }}
+
+            # ── Just Artist ──
+            - condition: template
+              value_template: >
+                {{ states('input_text.music_artist') | length > 0
+                  and states('input_text.music_song') == ''
+                  and states('input_text.music_album') == ''
+                  and states('input_text.music_playlist') == '' }}
+
+      # ─── ACTIONS ───────────────────────────────────────────────
+      action:
+
+        - alias: "Trigger Foxy FM Playback via Input Button"
+          action: input_button.press
+          target:
+            entity_id: input_button.play_music_trigger
+
+  # ─── Apple Music Webhook ───────────────────────────────────────────────
+    - alias: Apple Music URL from Shortcut
+      id: apple_music_url_from_shortcut
+      trigger:
+        - platform: webhook
+          webhook_id: foxy_fm_apple_music_url
+      action:
+        - service: input_text.set_value
+          target:
+            entity_id: input_text.apple_music_url
+          data:
+            value: "{{ trigger.json.url }}"
+      mode: single
+
+  # ─── Auto trigger parse and send and play ───────────────────────────────────────────────
+    - alias: Trigger Apple Music Shell Parse from URL
+      id: apple_music_run_shell_on_url_change
+      trigger:
+        - platform: state
+          entity_id: input_text.apple_music_url
+      condition:
+        - condition: template
+          value_template: "{{ trigger.to_state.state != '' }}"
+      action:
+        - service: script.apple_music_run_shells
+      mode: single
+
+  # ─── get echo target, group target, and volume from Apple Music ───────────────────────────────────────────────
+    - alias: Echo Target – Receive from iOS Shortcut
+      id: echo_target_receive_from_ios_shortcut
+      trigger:
+        - platform: webhook
+          webhook_id: echo_target
+      condition: []
+      action:
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.ams_echo_target
+            value: "{{ trigger.json.ams_echo_target }}"
+
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.ams_echo_group_target
+            value: "{{ trigger.json.ams_echo_group_target }}"
+
+        - action: input_number.set_value
+          data:
+            entity_id: input_number.ams_echo_volume_target
+            value: "{{ trigger.json.ams_echo_volume_target | float }}"
+      mode: single
+  
+
+  #------send AMS helpers to Foxy FM--------
+    - alias: Foxy FM – Sync AMS Inputs After Apple Music Webhook
+      id: sync_ams_to_foxy_after_apple_music_url
+      trigger:
+        - platform: webhook
+          webhook_id: foxy_fm_apple_music_url
+      condition: []
+      action:
+        - delay: "00:00:00.5"  # 0.5 seconds delay
+
+        - action: select.select_option
+          data:
+            entity_id: select.echo_entity_picker
+            option: "{{ states('input_text.ams_echo_target') }}"
+
+        - action: select.select_option
+          data:
+            entity_id: select.echo_group_picker
+            option: "{{ states('input_text.ams_echo_group_target') }}"
+
+        - action: input_number.set_value
+          data:
+            entity_id: input_number.music_volume
+            value: "{{ states('input_number.ams_echo_volume_target') | float }}"
+      mode: single

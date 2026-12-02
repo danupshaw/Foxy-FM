@@ -1,0 +1,32 @@
+- sensor:
+    - name: Echo Group Friendly Map
+      unique_id: echo_group_friendly_map
+      state: "ready"
+      attributes:
+        friendly_names: >
+          {{
+            {
+              'media_player.echo_group_common_area': 'Common Area',
+              'media_player.echo_group_dan_s_bedroom': "Dans Bedroom",
+              'media_player.echo_group_everywhere': 'Everywhere',
+              'media_player.echo_group_livingroom': 'Livingroom',
+              'media_player.echo_group_lodge': 'Lodge',
+              'media_player.echo_group_main_floor': 'Main Floor',
+              'media_player.echo_group_main_minus_dan_s_rooms': "Main Minus Dans Rooms",
+              'media_player.echo_group_dan_s_plus_common': "Dans Plus Common"
+            }
+          }}
+- sensor:
+    - name: Echo Device Friendly Map
+      unique_id: echo_device_friendly_map
+      state: "ok"
+      attributes:
+        friendly_names: >-
+          {% set echoes = states.media_player
+            | rejectattr('entity_id', 'search', '_group')
+            | selectattr('entity_id', 'search', 'media_player.echo') %}
+          {% set map = namespace(result={}) %}
+          {% for e in echoes %}
+            {% set map.result = dict(map.result, **{e.entity_id: e.name}) %}
+          {% endfor %}
+          {{ map.result }}

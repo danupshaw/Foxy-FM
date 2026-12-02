@@ -1,0 +1,384 @@
+foxy_fm_recently_played:
+  # ──────────────────────────────
+  # 📡 MQTT Sensors –
+  #Raw Echo List from MQTT Topic
+  # ──────────────────────────────
+  mqtt:
+    sensor:
+      - name: "Foxy Fresh Echoes Raw"
+        unique_id: foxy_fresh_echoes_raw
+        state_topic: "foxy_fm/fresh_echoes/state"
+        json_attributes_topic: "foxy_fm/fresh_echoes/state"
+        value_template: "OK"
+
+  # ──────────────────────────────
+  # 🧮 Template Sensor – Fresh Echo Count & Attribute Mirror
+  # ──────────────────────────────
+  template:
+    - sensor:
+        - name: "Foxy Fresh Echoes"
+          unique_id: foxy_fresh_echos
+          state: >
+            {% set e = state_attr('sensor.foxy_fresh_echoes_raw', 'entities') %}
+            {{ e.count(',') + 1 if e else 0 }}
+          attributes:
+            entities: "{{ state_attr('sensor.foxy_fresh_echoes_raw', 'entities') }}"
+
+        - name: "Foxy Echo Title Monitor"
+          default_entity_id: sensor.foxy_echo_title_monitor
+          state: >
+            {% set raw = state_attr('sensor.echo_media_list', 'entities') or '' %}
+            {% set entities = raw.split(',') | map('trim') | list %} {% set titles = namespace(parts=[])
+            %} {% for entity in entities %}\n  {% set title = (state_attr(entity, 'media_title')
+            or '') | trim | upper %}\n  {% if title %}\n    {% set padded = (title + '__________')[:10]
+            %}\n    {% set titles.parts = titles.parts + [padded] %}\n  {% endif %}\n{%
+            endfor %} {{ titles.parts | join(',') }}
+
+  ###___Input text helper to hold the unique value for the markdown url in the iframe card
+  input_text:
+    foxy_fm_render_token_trigger:
+      name: Foxy FM Render Token Trigger
+      max: 255
+
+    foxy_lyrics_link:
+      name: Foxy FM Lyrics Link
+      max: 255
+
+  # ──────────────────────────────
+  # 🧠 Title Fingerprint Sensor – Detects Song Changes
+  # ──────────────────────────────
+
+  #this below is supposed deprecrated, but I kept it incase the new code just above breaks he function
+  #sensor:
+  #- platform: template
+  #sensors:
+  #foxy_echo_title_monitor:
+  #friendly_name: "Foxy Echo Title Monitor"
+  #value_template: >
+  #{% set raw = state_attr('sensor.echo_media_list', 'entities') or '' %}
+  #{% set entities = raw.split(',') | map('trim') | list %}
+  #{% set titles = namespace(parts=[]) %}
+  #{% for entity in entities %}
+  #{% set title = (state_attr(entity, 'media_title') or '') | trim | upper %}
+  #{% if title %}
+  #{% set padded = (title + '__________')[:10] %}
+  #{% set titles.parts = titles.parts + [padded] %}
+  #{% endif %}
+  #{% endfor %}
+  #{{ titles.parts | join(',') }}
+
+  # ──────────────────────────────
+  # 🐚 Shell Command – Write Playback Log Entry
+  # ──────────────────────────────
+  shell_command:
+    log_foxy_playback: >-
+      /usr/bin/env bash /config/shell_scripts/log_foxy_playback.sh
+      "{{ title }}" "{{ artist }}" "{{ timestamp }}" "{{ picture }}" "{{ media_type }}" "{{ echo_used }}" "{{ lyrics_url }}" "{{ musixmatch_url }}"
+
+    render_foxy_markdown: bash /config/shell_scripts/render_recent_foxy_playback.sh
+
+    render_recent_foxy_play_html: bash /config/shell_scripts/render_recent_foxy_play_html.sh
+
+  script:
+    # ──────────────────────────────
+    # 🧪 Debug Script – Run Full Pipeline Manually
+    # ──────────────────────────────
+    foxy_fresh_echo_full_log_debug:
+      alias: "Foxy FM – Fresh Scan + Deduplicate Log"
+      mode: single
+      sequence:
+        - alias: "Step 1: Scan and publish fresh Echos"
+          action: script.foxy_fresh_echo_scan_and_publish
+
+        - alias: "Step 2: Wait for MQTT sensor update"
+          delay: "00:00:01"
+
+        - alias: "Step 3: Run deduplication and log"
+          action: script.foxy_fresh_echo_dedupe_and_log
+    ###
+    foxy_fresh_echo_scan_and_publish:
+      alias: "Foxy FM – Scan Fresh Echoes & Publish to MQTT"
+      mode: single
+      sequence:
+        - alias: "🕒 Set time and initialize echo list"
+          variables:
+            now_utc: "{{ utcnow() }}"
+            echo_list: >
+              {% set raw = state_attr('sensor.echo_media_list', 'entities') or '' %}
+              {{ raw.split(',') | map('trim') | list }}
+            fresh_echos: []
+
+        - alias: "🔁 Loop: Check all Echoes for recent updates"
+          repeat:
+            for_each: "{{ echo_list }}"
+            sequence:
+              - alias: "🔍 Compare last update timestamp to now"
+                variables:
+                  entity_id: "{{ repeat.item }}"
+                  updated_at_raw: "{{ state_attr(entity_id, 'media_position_updated_at') }}"
+                  updated_at: "{{ as_datetime(updated_at_raw) if updated_at_raw else 'none' }}"
+                  delta_seconds: >
+                    {% if updated_at != 'none' %}
+                      {% set now_dt = as_datetime(now_utc) %}
+                      {% set upd_dt = as_datetime(updated_at) %}
+                      {{ (now_dt - upd_dt).total_seconds() | int }}
+                    {% else %}
+                      9999
+                    {% endif %}
+
+              - alias: "✅ Choose: If delta < 5s, add to fresh list"
+                choose:
+                  - conditions:
+                      - condition: template
+                        value_template: >
+                          {{ delta_seconds >= 0 and delta_seconds < 5 }}
+                    sequence:
+                      - alias: "📥 Append Echo to fresh list"
+                        variables:
+                          fresh_echos: >
+                            {{ fresh_echos + [entity_id] }}
+
+        - alias: "📤 Choose: Publish to MQTT if list is not empty"
+          choose:
+            - conditions:
+                - condition: template
+                  value_template: "{{ fresh_echos | length > 0 }}"
+              sequence:
+                - alias: "📡 MQTT Publish – Send Echo list"
+                  action: mqtt.publish
+                  data:
+                    topic: "foxy_fm/fresh_echoes/state"
+                    payload: >
+                      { "entities": "{{ fresh_echos | join(', ') }}" }
+                    retain: true
+    ###
+    foxy_fresh_echo_dedupe_and_log:
+      alias: "Foxy FM – Deduplicate & Log Playback"
+      mode: single
+      sequence:
+        - alias: "🧾 Parse raw entity list from sensor"
+          variables:
+            raw: "{{ state_attr('sensor.foxy_fresh_echoes', 'entities') or '' }}"
+            entity_list: >
+              {% set list = raw.split(',') | map('trim') | list %}
+              {{ list }}
+            entries: []
+
+        - alias: "🔁 Loop: Gather media info from each Echo"
+          repeat:
+            for_each: "{{ entity_list }}"
+            sequence:
+              - alias: "📦 Extract title, artist, timestamp, key"
+                variables:
+                  entity_id: "{{ repeat.item }}"
+                  title: "{{ state_attr(entity_id, 'media_title') or '' }}"
+                  artist: "{{ state_attr(entity_id, 'media_artist') or '' }}"
+                  picture: "{{ state_attr(entity_id, 'entity_picture') or '' }}"
+                  updated_at: >
+                    {% set raw_time = state_attr(entity_id, 'media_position_updated_at') %}
+                    {% if raw_time %}
+                      {{ as_datetime(raw_time).strftime('%Y-%m-%dT%H:%M:%S') }}
+                    {% else %}
+                      unknown
+                    {% endif %}
+                  key: "{{ title }}|{{ updated_at }}"
+                  friendly_name: "{{ state_attr(entity_id, 'friendly_name') or entity_id }}"
+
+              - alias: "✅ Choose: Only keep valid unique media keys"
+                choose:
+                  - conditions:
+                      - condition: template
+                        value_template: >
+                          {{ title != '' and updated_at != 'unknown' }}
+                    sequence:
+                      - alias: "➕ Add entry if not already in entries"
+                        variables:
+                          # Build Genius URL
+                          clean_artist: >
+                            {{ (artist | lower | regex_replace('^the ', '') | regex_replace('[^a-z0-9]', '')) }}
+                          clean_title: >
+                            {{ (title | lower | regex_replace('[^a-z0-9]', '')) }}
+                          lyrics_url: >-
+                            {% set artist_slug = artist.title()
+                              | regex_replace("[’'\",.!?():]", "")
+                              | replace(" ", "-") %}
+                            {% set title_slug = title.lower()
+                              | regex_replace("[’'\",.!?():]", "")
+                              | replace(" ", "-") %}
+                            https://genius.com/{{ artist_slug }}-{{ title_slug }}-lyrics
+
+                          # ────────────────────────────────
+                          # 🎵 Musixmatch URL Construction
+                          # ────────────────────────────────
+                          musixmatch_url: >-
+                            {% set normalized_artist = artist | lower %}
+                            {% if "'weird al' yankovic" in normalized_artist or '"weird al" yankovic' in normalized_artist or 'weird al yankovic' in normalized_artist %}
+                              {% set artist_slug = "Weird-Al-Yankovic-2" %}
+                            {% else %}
+                              {% set artist_slug = artist
+                                | regex_replace('[^\w\s]', '-')
+                                | title
+                                | replace(' ', '-') %}
+                            {% endif %}
+
+                            {% set title_slug = title
+                              | regex_replace('[^\w\s]', '-')
+                              | replace(' ', '-') %}
+
+                            https://www.musixmatch.com/lyrics/{{ artist_slug }}/{{ title_slug }}
+
+                          entries: >
+                            {% set e = entries %}
+                            {% if not e | selectattr('key', 'equalto', key) | list %}
+                              {{ e + [{
+                                'title': title,
+                                'artist': artist,
+                                'picture': picture,
+                                'timestamp': updated_at,
+                                'key': key,
+                                'fallback_echo': friendly_name,
+                                'lyrics_url': lyrics_url,
+                                'musixmatch_url': musixmatch_url 
+                              }] }}
+                            {% else %}
+                              {{ e }}
+                            {% endif %}
+
+        - alias: "🔁 Loop: Log deduplicated entries"
+          repeat:
+            for_each: "{{ entries }}"
+            sequence:
+              - alias: "📛 Choose echo/group for logging"
+                variables:
+                  group_name: "{{ states('select.echo_group_picker') }}"
+                  echo_used: >
+                    {% if group_name and group_name != 'none' %}
+                      Group: {{ group_name }}
+                    {% else %}
+                      {{ repeat.item.fallback_echo }}
+                    {% endif %}
+
+              - alias: "📝 Final step – write log entry via shell"
+                action: shell_command.log_foxy_playback
+                data:
+                  title: "{{ repeat.item.title }}"
+                  artist: "{{ repeat.item.artist }}"
+                  timestamp: "{{ repeat.item.timestamp }}"
+                  picture: "{{ repeat.item.picture }}"
+                  media_type: "music"
+                  echo_used: "{{ echo_used }}"
+                  lyrics_url: "{{ repeat.item.lyrics_url }}"
+                  musixmatch_url: "{{ repeat.item.musixmatch_url }}"
+
+                  #___________
+                  # Script to transform json playback info into markdown
+                  #___________
+    render_foxy_markdown:
+      alias: "Foxy FM – Render Recent Markdown"
+      mode: single
+      sequence:
+        - alias: "📤 Run Markdown shell render"
+          action: shell_command.render_foxy_markdown
+
+    # ───────────────────────────────────────────────────────
+    # 📤 Script: Publish Markdown from File via mqtt.publish
+    # Reads markdown_output.txt and sends contents to MQTT
+    # using Home Assistant’s built-in mqtt.publish service
+    # ───────────────────────────────────────────────────────
+
+    foxy_publish_recent_markdown:
+      alias: "Foxy FM – Publish Markdown"
+      mode: single
+      sequence:
+        - variables:
+            markdown: >-
+              {% set file = '/config/www/foxy_fm/markdown_output.txt' %}
+              {{ (file | read_file).strip() }}
+        - action: mqtt.publish
+          data:
+            topic: "foxy_fm/recent_markdown/state"
+            payload: "{{ markdown }}"
+
+  ###
+  automation:
+    - alias: "Foxy FM Recently Played"
+      id: foxy_fm_log_echo_playback
+      description: Logs media changes from Echo players to playback history
+      mode: queued
+
+      trigger:
+        - platform: state
+          id: foxy_echo_fingerprint_changed
+          entity_id: sensor.foxy_echo_title_monitor
+
+      condition: []
+
+      action:
+        - alias: "🚦 Step 1 – Run fresh echo scanner"
+          action: script.foxy_fresh_echo_scan_and_publish
+
+        - alias: "⏱️ Step 2 – Wait for MQTT sensor to update"
+          delay: "00:00:01"
+
+        - alias: "📄 Step 3 – Run deduplication logger"
+          action: script.foxy_fresh_echo_dedupe_and_log
+
+        - alias: "🖼️ Step 4 – Regenerate HTML for iframe"
+          action: shell_command.render_recent_foxy_play_html
+
+        - alias: "⌛ Step 5 – Delay before triggering iframe reload"
+          delay: "00:00:01"
+
+        - alias: "🔁 Step 6 – Update render token trigger"
+          service: input_text.set_value
+          data:
+            entity_id: input_text.foxy_fm_render_token_trigger
+            value: >
+              {{ states('sensor.foxy_echo_title_monitor') ~ "_" ~ now().timestamp() | int }}
+
+    - alias: "Foxy FM - Set Song Inputs from Webhook"
+      id: foxy_fm_set_song_inputs_from_webhook
+      mode: queued
+
+      trigger:
+        - platform: webhook
+          webhook_id: foxy_fm_set_song_inputs
+
+      action:
+        - variables:
+            title: "{{ trigger.json.title | default('') }}"
+            artist: "{{ trigger.json.artist | default('') }}"
+
+        # 🧼 Clear all related inputs
+        - action: input_text.set_value
+          target:
+            entity_id:
+              - input_text.music_album
+              - input_text.music_playlist
+              - input_text.echo_voice_command
+          data:
+            value: ""
+
+        # ✅ Set main inputs from webhook
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.music_song
+            value: "{{ title }}"
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.music_artist
+            value: "{{ artist }}"
+
+    - alias: "Foxy FM - Set Lyrics Link from Webhook"
+      id: foxy_fm_set_lyrics_link_webhook
+      mode: queued
+      trigger:
+        - platform: webhook
+          webhook_id: foxy_fm_set_lyrics_link
+      action:
+        - variables:
+            url: "{{ trigger.json.url | default('') }}"
+        - action: input_text.set_value
+          data:
+            entity_id: input_text.foxy_lyrics_link
+            value: "{{ url }}"

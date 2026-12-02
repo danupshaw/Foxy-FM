@@ -1,0 +1,265 @@
+[
+  {
+    "id": "echo_entity_picker",
+    "name": "Echo Entity Picker",
+    "icon": "phu:echo-dot-4-group",
+    "options": [
+      "select from UI"
+    ],
+    "entity_id": "input_select.echo_entity_picker",
+    "original_name": "Echo Entity Picker",
+    "helper_type": "input_select"
+  },
+  {
+    "id": "what_to_play",
+    "name": "What to play",
+    "icon": "mdi:invoice-text-plus-outline",
+    "max": 250,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.what_to_play",
+    "original_name": "What to play",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_song",
+    "name": "Music Song",
+    "icon": "mdi:book-music-outline",
+    "max": 255,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_song_2",
+    "original_name": "Music Song",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_album",
+    "icon": "mdi:album",
+    "min": 0,
+    "max": 255,
+    "mode": "text",
+    "name": "Music Album",
+    "entity_id": "input_text.music_album_2",
+    "original_name": "Music Album",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_artist",
+    "name": "Music Artist",
+    "icon": "mdi:account-music-outline",
+    "max": 255,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_artist_2",
+    "original_name": "Music Artist",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "echo_list_ui",
+    "name": "echo_list_ui",
+    "mode": "text",
+    "min": 0,
+    "max": 100,
+    "entity_id": "input_text.echo_list_ui",
+    "original_name": "echo_list_ui",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "echo_group_picker",
+    "name": "Echo Group Picker",
+    "icon": "phu:echo-dot-4-group",
+    "max": 2000,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.echo_group_picker",
+    "original_name": "Echo Group Picker",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "echo_entity_picker",
+    "name": "Echo Entity Picker",
+    "max": 2000,
+    "mode": "text",
+    "min": 0,
+    "icon": "phu:echo-dot-gen-4-clock",
+    "entity_id": "input_text.echo_entity_picker",
+    "original_name": "Echo Entity Picker",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_playlist",
+    "name": "Music Playlist",
+    "icon": "mdi:playlist-music",
+    "max": 200,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_playlist",
+    "original_name": "Music Playlist",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "echo_voice_command",
+    "name": "Echo Voice Command",
+    "max": 1000,
+    "icon": "mdi:account-voice",
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.echo_voice_command",
+    "original_name": "Echo Voice Command",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_song_2",
+    "name": "Music Song",
+    "icon": "mdi:music-note-eighth",
+    "max": 256,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_song",
+    "original_name": "Music Song",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_artist_2",
+    "name": "Music Artist",
+    "icon": "mdi:microphone-variant",
+    "max": 256,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_artist",
+    "original_name": "Music Artist",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "music_album_2",
+    "name": "Music Album",
+    "icon": "mdi:disc",
+    "max": 256,
+    "mode": "text",
+    "min": 0,
+    "entity_id": "input_text.music_album",
+    "original_name": "Music Album",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "echo_media_entities",
+    "name": "Echo Media Entities",
+    "icon": "mdi:format-list-bulleted",
+    "max": 2000,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.echo_media_entities",
+    "original_name": "Echo Media Entities",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_artist",
+    "name": "Apple Music Artist",
+    "icon": "mdi:apple",
+    "max": 200,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_artist",
+    "original_name": "Apple Music Artist",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_album",
+    "name": "Apple Music Album",
+    "max": 200,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_album",
+    "original_name": "Apple Music Album",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_url",
+    "name": "Apple Music URL",
+    "icon": "mdi:apple",
+    "max": 2000,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_url",
+    "original_name": "Apple Music URL",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_track_id",
+    "name": "Apple Music Track ID",
+    "icon": "mdi:apple",
+    "max": 100,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_track_id",
+    "original_name": "Apple Music Track ID",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_song_nmae",
+    "name": "Apple Music Song Name",
+    "max": 300,
+    "mode": "text",
+    "min": 0,
+    "icon": "mdi:apple",
+    "entity_id": "input_text.apple_music_song_name",
+    "original_name": "Apple Music Song Name",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_url_test",
+    "name": "apple music url test",
+    "max": 200,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_url_test",
+    "original_name": "apple music url test",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "apple_music_playlist",
+    "name": "Apple Music Playlist",
+    "icon": "mdi:apple",
+    "max": 200,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.apple_music_playlist",
+    "original_name": "Apple Music Playlist",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "ams_echo_target",
+    "name": "AMS Echo Target",
+    "icon": "mdi:bullseye-arrow",
+    "max": 245,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.ams_echo_target",
+    "original_name": "AMS Echo Target",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "ams_echo_group_target",
+    "name": "AMS Echo Group Target",
+    "icon": "mdi:bullseye-arrow",
+    "max": 245,
+    "min": 0,
+    "mode": "text",
+    "entity_id": "input_text.ams_echo_group_target",
+    "original_name": "AMS Echo Group Target",
+    "helper_type": "input_text"
+  },
+  {
+    "id": "ams_echo_volume_target",
+    "min": 0,
+    "max": 100,
+    "name": "AMS Echo Volume Target",
+    "icon": "mdi:bullseye-arrow",
+    "unit_of_measurement": "%",
+    "step": 1,
+    "mode": "slider",
+    "entity_id": "input_number.ams_echo_volume_target",
+    "original_name": "AMS Echo Volume Target",
+    "helper_type": "input_number"
+  }
+]

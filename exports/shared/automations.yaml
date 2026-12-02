@@ -1,0 +1,111 @@
+- id: '1704610803446'
+  alias: Lavatory Music ON when IB2 pressed
+  description: ''
+  triggers:
+  - domain: mqtt
+    device_id: 7f47dceeee61ff930a83a9073689535d
+    type: action
+    subtype: brightness_move_down
+    discovery_id: 0x000d6ffffe282399 action_brightness_move_down
+    trigger: device
+  conditions: []
+  actions:
+  - data:
+      media:
+        media_content_id: set volume to 8
+        media_content_type: custom
+        metadata: {}
+    action: media_player.play_media
+    target:
+      device_id: c1c3a2a76fd8f7823a0208cd894d36bb
+  - target:
+      device_id: c1c3a2a76fd8f7823a0208cd894d36bb
+    data:
+      media:
+        media_content_id: play music by billie holiday on dans apple music
+        media_content_type: custom
+        metadata: {}
+    action: media_player.play_media
+  mode: single
+- id: '1705372855157'
+  alias: Sample Music Call
+  description: ''
+  triggers:
+  - entity_id:
+    - input_button.play
+    trigger: state
+  conditions: []
+  actions:
+  - data:
+      volume_level: '{{ states(''input_number.card_echo_volume'') }}
+
+        '
+    action: media_player.volume_set
+    target:
+      entity_id:
+      - media_player.{{ states('select.echo_group_picker') }}
+  - target:
+      device_id: 28a3431954b4554a49ada62cb891d8ac
+    data:
+      media:
+        media_content_id: Play {{ states('input_text.what_to_play') }} on {{ states('select.echo_group_picker')
+          }}
+        media_content_type: APPLE_MUSIC
+        metadata: {}
+    enabled: true
+    action: media_player.play_media
+  mode: single
+- id: '1705375629583'
+  alias: Change Individual Echo Volume
+  description: ''
+  triggers:
+  - entity_id:
+    - input_button.set_volume
+    trigger: state
+  conditions: []
+  actions:
+  - data:
+      volume_level: '{{ states(''input_number.echo_volume_individual'') }}
+
+        '
+    action: media_player.volume_set
+    target:
+      entity_id:
+      - media_player.{{ states('select.echo_group_picker') }}
+  mode: single
+- id: attribute_change_to_notification_test
+  alias: attribute change to notification test
+  description: Logs media changes from Echo players to playback history
+  triggers:
+  - id: echo_office_media_title_change
+    value_template: '{{ state_attr(''media_player.echo_office'', ''media_title'')
+      != '''' }}
+
+      '
+    trigger: template
+  - trigger: state
+    entity_id:
+    - media_player.echo_office
+    attribute: media_title
+  actions:
+  - alias: "\U0001F514 Trigger test"
+    action: persistent_notification.create
+    data:
+      title: Foxy FM Playback Triggered
+      message: Something changed in an Echo player
+  mode: queued
+- id: attribute_change_to_notification_test
+  alias: attribute change to notification test
+  description: Logs media changes from Echo players to playback history
+  triggers:
+  - trigger: state
+    entity_id:
+    - media_player.echo_office
+    attribute: media_title
+  actions:
+  - alias: "\U0001F514 Trigger test"
+    action: persistent_notification.create
+    data:
+      title: Foxy FM Playback Triggered
+      message: Something changed in an Echo player
+  mode: queued
