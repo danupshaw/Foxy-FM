@@ -20,6 +20,18 @@ Excluded by automated credential screening: none among exported files.
 
 Known issues include malformed track fingerprint, legacy unavailable scripts, invalid Markdown read_file filter, retained MQTT stale-data risk, duplicate dashboard controls, and move-music selection defects. No functionality has been tested or changed in this baseline.
 
+## Preservation completed — 2026-12-02
+
+The original implementation is preserved at commit [ab281fd](https://github.com/danupshaw/Foxy-FM/commit/ab281fdc354b6e089e65b626f88ea4f539cbc6e0). The completed archival snapshot adds documentation and supplemental exports only; the original implementation is unchanged.
+
+See [preservation-verification.json](exports/preservation-verification.json) for the final read-only comparison against the live installation, including 12 exact source-text matches, four exact generated-file matches, the complete Players dashboard configuration, three extracted shared scripts, five automation blocks, 24 original helper records, nine original dashboard resource records, and both selected Bubble modules. The supplemental record also preserves three additional potentially legacy Echo helpers and the previously omitted Button Card resource registration (27 helper records and ten resource registrations total). Use these records together with the original exports; they are not drop-in shared configuration replacements.
+
+The `archive/original-v1.0.0` branch is reserved for the completed archival snapshot; retain it unchanged. Perform repairs and modernization on `development`. The original commit remains a separate permanent recovery reference. No live HA configuration was altered or runtime tests performed. The Apple Music temporary files and shared `mqtt.yaml` remain outside the HA-MCP file allowlist; Foxy FM's own MQTT definitions are in the archived history package. No exact iOS Shortcut export, original file modes, full HA backup, or installed third-party binaries are claimed. The snapshot includes private listening history and household-specific identifiers; do not publish it without sanitization.
+
+## Standing development requirement: README maintenance
+
+Documentation is part of every change. Update this README (and linked technical documentation as needed) in the same commit whenever code changes affect functionality, architecture, dependencies, build or install steps, hardware, configuration, deployment, compatibility, tests, known issues, or the roadmap. Preserve relevant historical notes, record verified versus untested behavior, link upstream dependencies with versions when known, and never include credentials. Review documentation before any release. The repository should be sufficient to reconstruct the project without prior ChatGPT conversations.
+
 ## Recreating the original environment
 
 This is a reproduction guide for the **archived v1.0.0 implementation**, not a claim that the baseline is bug-free. Version numbers below are those reported by the source installation on 2026-12-02 (Marketplace installed versions, which may differ from the loaded version until a restart). Install matching releases where available before attempting upgrades. Do not replace unrelated configuration on an existing HA installation.
