@@ -1,0 +1,52 @@
+--- a/scripts/scripts.yaml
++++ b/scripts/scripts.yaml
+@@ -14,49 +14,6 @@
+         entity_id: input_number.card_opacity
+         value: 1
+ 
+-update_echo_list_script:
+-  alias: Update Echo List (via Python)
+-  sequence:
+-    - action: python_script.update_echo_sync
+-
+-update_echo_picker:
+-  alias: Update Echo Entity Picker
+-  sequence:
+-    - variables:
+-        ns: {}
+-    - repeat:
+-        for_each: "{{ states | selectattr('entity_id', 'search', 'media_player.echo') | list }}"
+-        sequence:
+-          - variables:
+-              id: "{{ repeat.item.entity_id }}"
+-          - action: python_script.append_to_list
+-            data:
+-              namespace: ns
+-              value: "{{ id }}"
+-    - action: input_select.set_options
+-      target:
+-        entity_id: input_select.echo_entity_picker
+-      data:
+-        options: "{{ ns | default([]) }}"
+-
+-update_echo_media_entities:
+-  alias: Update Echo Media Entities
+-  mode: single
+-  sequence:
+-    - variables:
+-        echo_list: >
+-          {% set entity_list = states.media_player
+-            | selectattr('entity_id', 'search', 'media_player.echo')
+-            | rejectattr('entity_id', 'search', '_group')
+-            | map(attribute='entity_id')
+-            | list %}
+-          {{ entity_list | join(', ') }}
+-    - action: input_text.set_value
+-      target:
+-        entity_id: input_text.echo_media_entities
+-      data:
+-        value: "{{ echo_list }}"
+-
+ clear_entity_search_inputs:
+   alias: "Clear Entity Search Inputs"
+   mode: single

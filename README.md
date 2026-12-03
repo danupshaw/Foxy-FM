@@ -214,3 +214,7 @@ Apple's reference guides: [Shortcut input types](https://support.apple.com/guide
 # Foxy-FM
 Home Assistant dashboard and integration that allows for the control of music on echo devices through Home Assistant by typing in song information and automatically sending it to an echo or echo groups. The Alexa media player text to speech function.
 
+
+## Development repair log
+
+- Repair 01 (prepared, deployment pending): retire three obsolete Echo discovery scripts using a narrow patch; the active template-based discovery stays unchanged. See [deployment and rollback notes](repairs/01-retire-legacy-echo-discovery/README.md) and [patch](repairs/01-retire-legacy-echo-discovery/retire-legacy-echo-discovery.patch). Live validation and orphan automation cleanup are pending.
