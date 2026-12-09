@@ -210,6 +210,10 @@ The selections must be sent first: the URL webhook is used to start parsing and 
 
 Apple's reference guides: [Shortcut input types](https://support.apple.com/guide/shortcuts/input-types-apd7644168e1/ios), [Get Contents of URL and JSON request bodies](https://support.apple.com/guide/shortcuts/apd58d46713f/ios). Home Assistant File sensor and webhook behavior: see upstream documentation linked above.
 
+## Marketplace update notes
+
+For a Marketplace update, open **Settings → Updates** in Home Assistant and select the pending update. The release summary gives the new version, what changed, and any steps you need to take. Each future Marketplace release will include the same versioned summary in this README.
+
 ## ⚠️ Disclaimer, Warranty, and Support
 
 This project is independently developed and maintained on a voluntary basis. It is made available to the community in the hope that others will find it useful.
