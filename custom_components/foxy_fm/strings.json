@@ -1,0 +1,14 @@
+{
+  "title": "Foxy FM",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Foxy FM",
+        "description": "Add the music control center. Existing YAML and playback history are not changed."
+      }
+    },
+    "abort": {
+      "already_configured": "Foxy FM is already configured."
+    }
+  }
+}

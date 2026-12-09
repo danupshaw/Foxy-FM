@@ -1,0 +1,52 @@
+name: Validate and publish requested Foxy FM release
+on:
+  push:
+    branches:
+      - 'release/**'
+    paths:
+      - '.github/release-request.json'
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unit, syntax and package checks
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m compileall -q custom_components/foxy_fm
+          node --check custom_components/foxy_fm/frontend/panel.js
+          python3 -c 'import json; from pathlib import Path; m=json.load(open("custom_components/foxy_fm/manifest.json")); r=json.load(open(".github/release-request.json")); assert m["version"]==r["version"]; assert m["version"] in Path("custom_components/foxy_fm/__init__.py").read_text(); assert m["version"] in Path("RELEASE_NOTES.md").read_text(); assert json.load(open("hacs.json"))["name"]==m["name"]'
+      - name: Import against target Home Assistant Core
+        run: |
+          docker run --rm -v "$PWD/custom_components:/config/custom_components:ro" -e PYTHONPATH=/config --entrypoint python ghcr.io/home-assistant/home-assistant:2026.12.1 -c 'from custom_components.foxy_fm import async_setup, async_setup_entry, async_unload_entry; from custom_components.foxy_fm.config_flow import FoxyFMConfigFlow'
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish regular release and advance main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["version"])')
+          parent=$(python3 -c 'import json; print(json.load(open(".github/release-request.json"))["previous_ref"])')
+          test "$GITHUB_REF_NAME" = "release/$version"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$parent"
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foxy FM $version" --notes-file RELEASE_NOTES.md --latest
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$version"
+          gh release view "$version" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url
