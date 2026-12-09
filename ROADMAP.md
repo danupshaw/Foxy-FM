@@ -22,6 +22,13 @@
 - Import and compare old history; verify restart/update retention; document cutover and remove obsolete scripts, helpers, repair notices and public www runtime files only after backup and user approval.
 - Improve inline lyrics viewing where providers allow embedding, with safe external-link fallback. Restore distinctive Foxy visual styling and selected-player live status.
 
+## Priority milestone — public repository privacy cleanup (immediately after first functioning integration)
+- Begin as soon as a functioning Foxy FM integration is verified on a live Home Assistant installation; do not defer until 1.0.0 or the later optimization milestones.
+- Verify the private Foxy FM OG archive and all original files, history exports, documentation and legacy repair artifacts remain intact; preserve any additional required provenance privately before changing public references.
+- Inventory all public branches, tags, release assets, commit ancestry and other reachable references for legacy household configuration, listening history and webhook identifiers. Prepare a clean public integration-only history and a controlled cutover with a tested recovery path, protecting the functioning integration, settings, history and Marketplace custom-repository update path.
+- Coordinate any required destructive Git history rewrite, branch/tag removal, release replacement and GitHub cached-reference cleanup with the maintainer before execution. Verify the sanitized public repository and release artifacts, and retest installation/update detection from the same custom repository URL. Request GitHub support cleanup where applicable; external clones, forks or cached copies may remain beyond our control. Rotate any exposed active webhook identifiers or credentials as appropriate, coordinating legacy migration.
+- Treat the historical public exposure as unresolved until remediation and verification are completed. No privacy-related history rewrite is authorized by this roadmap entry alone. In the interim, avoid further publication of private data and consider temporarily restricting public access if feasible.
+
 ## 0.3.0 — performance and code quality
 - Measure setup/reload time, event handling latency, request latency, memory and storage on the target system; compare old and new with actual results.
 - Targets (not measured): zero idle polling, zero idle shell/MQTT activity, no full registry scan on track events, bounded history, no duplicate listeners after reload, local processing p95 under 10 ms for an ordinary playback event, initial panel under 100 KB excluding Home Assistant and remote artwork.
