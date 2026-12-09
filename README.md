@@ -3,6 +3,16 @@ Music playback and management center for Home Assistant and Amazon Echo.
 
 **Version 0.1.0 — initial standalone integration test build.** This is a new implementation, not the original YAML package version. Real Echo playback and Home Assistant installation testing are still required.
 
+## Release summary
+
+- New standalone sidebar music controller with Echo discovery, individual and group playback, volume and transport controls.
+- Apple Music URL import and optional Shortcut autoplay using one private local webhook.
+- Event-driven playback history, private storage, history import, and track loading without playback.
+- Replaces internal MQTT, shell commands and generated HTML with native Python and a lightweight browser panel.
+- Settings and history are saved separately from the integration code.
+- This is an initial test build. Actual Alexa playback, group behavior, metadata responses, and migration on a live installation still require verification.
+- Keep existing Foxy FM packages until migration tests pass. Do not import the old household configuration into a new installation.
+
 ## Features
 - Discover Alexa Media Player media entities and select individual Echo or multiroom group; edit Alexa command aliases and confirm group membership.
 - Play song/artist, album/artist, artist, playlist or custom Alexa command; pause, resume, stop, move, volume and stop-all.
