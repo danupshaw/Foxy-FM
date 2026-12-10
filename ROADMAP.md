@@ -14,7 +14,7 @@
 
 ### First-install feedback — implementation in 0.2.0; live retest pending (2026-12-09)
 - Restore the richness and polish of the original Foxy FM dashboard rather than treating the minimal 0.1.0 panel as the target design. Review the private Foxy FM OG dashboard export and original functionality, then use them as the visual and functional benchmark for the next update: preserve the original layout intent, control depth, now-playing displays, artwork, history and lyrics experience where practical, and integrate the new media-player settings. Modernize rather than simplify away established functionality; document any unavoidable differences. Keep the interface responsive and lightweight, without unnecessary polling or dependencies.
-- When the maintainer selects the final Foxy FM DJ fox artwork in the dedicated icon conversation, use that approved artwork as the default repository and integration icon, including supported Marketplace branding assets. Do not choose or replace the default before that selection. Verify recognition at small sizes.
+- Approved default artwork (2026-12-09): [01-radio-wordmark.png](artwork/icons/03-warm-orange-and-cream/01-radio-wordmark.png), warm orange and cream radio DJ wordmark. In the next authorized integration release, use this exact artwork as the primary repository and integration branding, including supported Marketplace assets. Retain all alternative artwork. Derive optimized sizes from the approved source without redesigning it; verify legibility at small sizes and keep the sidebar fox icon compatible with Home Assistant. Repository social-preview and Marketplace branding capabilities must be verified separately.
 - Replace the sidebar music-note icon with a recognizable fox icon; verify support in the Home Assistant frontend and appearance at sidebar scale. Keep the sidebar icon distinct from the full branded artwork if the frontend requires a supported icon identifier.
 - Feedback only: implement these items in the next authorized build, not as an immediate code change or release.
 
@@ -31,7 +31,7 @@
 
 ### 0.2.0 follow-up verification
 - Verify group stop, previous/next, individual transfer, friendly names across restart, immediate Now Playing even when history is disabled, Musixmatch search and difficult song matching. Verify visibility, automatic discovery, and native non-Alexa controls. Confirm settings/history persistence through upgrade.
-- Compare original dashboard side by side; remaining visual parity, inline lyrics and polished branding are still open. Final DJ artwork awaits explicit selection. No catalog submission.
+- Compare original dashboard side by side; remaining visual parity, inline lyrics and polished branding are still open. Final DJ artwork selected; implementation queued for the next authorized update. No catalog submission.
 - Keep privacy remediation as the next priority after functioning-version verification; no historical rewrite in this release.
 
 ## Priority milestone — public repository privacy cleanup (immediately after first functioning integration)
