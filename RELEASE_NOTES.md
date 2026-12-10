@@ -1,8 +1,7 @@
-# Foxy FM 0.2.0 — controls, discovery and reliability
+# Foxy FM 0.2.1
 
-- Redesigned Controls page with warm fox styling, selected-player artwork, volume slider, transport controls, Now Playing and last-command diagnostics.
-- Added previous/next track, explicit source-to-destination music transfer, and native group transport when supported.
-- Automatically recognize Alexa speaker groups using provider device metadata, not entity names. New Settings page lets you show/hide Echo devices, groups and other media players, with optional aliases and group membership controls.
-- Improved live refresh, friendly-name recovery after restart, bounded group event batching and Musixmatch search links. History and existing webhook/settings are preserved.
-- Renamed Save selection to Remember defaults; saves preferences without playback. Song commands can include an optional album hint.
-- Update and restart Home Assistant; keep your original YAML installation until migration is verified. Real Alexa move/stop behavior, exact catalog matching and lyrics-site availability still need live testing. Final selected DJ artwork is pending approval.
+- Restored the sidebar icon and added the radio DJ wordmark.
+- Made controls and history rows more compact. Load a track from History into Controls without starting playback.
+- Added Device Selection with search, bulk show or hide, and a floating Save selection button. Players shows each selected device, its current track, and its playback and volume controls.
+- Moved the destination picker into Music controls and restored Alexa voice commands for speaker-group transport.
+- Clarified Save without playing and Apple Music Shortcut autoplay. Replaced the direct Musixmatch link with a web search for the track and artist.

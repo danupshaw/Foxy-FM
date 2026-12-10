@@ -30,5 +30,5 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(m.observed_group("a",{"a":a,"g":g},ds,{}),"a")
     def test_song_hint_and_lyrics_search(self):
         self.assertIn("from the album Album",m.play_command({"song":"Track","artist":"Artist","album":"Album"},"Apple Music"))
-        self.assertEqual(m.lyric_links("A & B","The Band")[1],"https://www.musixmatch.com/search/The%20Band%20A%20%26%20B")
+        self.assertEqual(m.lyric_links("A & B","The Band")[1],"https://www.google.com/search?q=A%20%26%20B%20The%20Band%20lyrics%20Musixmatch")
 if __name__=="__main__":unittest.main()

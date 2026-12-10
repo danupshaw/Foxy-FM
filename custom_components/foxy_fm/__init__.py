@@ -21,12 +21,20 @@ from homeassistant.helpers.storage import Store
 from .model import FIELDS, LIMIT, clean, apple_url, parse_apple, play_command, lyric_links, add_history, safe_art, import_history, track_key, timestamp, player_kind, stable_visibility, transport_service, observed_group
 
 DOMAIN = "foxy_fm"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 PANEL = "foxy-fm"
 STATIC = f"/foxy_fm_static/{VERSION}"
 EVENT = "foxy_fm_updated"
 DEFAULTS = {"provider":"Apple Music","device":"","group":"","volume":30,"autoplay":False,"logging":True,"aliases":{},"members":{},"visibility":{},"kinds":{},"auto_show":True}
 UNAVAILABLE = {"unknown","unavailable"}
+CONTROL_FEATURES = {
+    "pause": MediaPlayerEntityFeature.PAUSE,
+    "resume": MediaPlayerEntityFeature.PLAY,
+    "stop": MediaPlayerEntityFeature.STOP,
+    "next": MediaPlayerEntityFeature.NEXT_TRACK,
+    "previous": MediaPlayerEntityFeature.PREVIOUS_TRACK,
+    "volume": MediaPlayerEntityFeature.VOLUME_SET,
+}
 
 class Runtime:
     def __init__(self,hass,entry):
@@ -105,7 +113,7 @@ class Runtime:
             if eid in settings["members"] and e.platform=="alexa_media": kind="group"
             label=alias or name
             command_name=alias or clean(d.name if d else "") or name
-            discovered[eid]={"id":eid,"identity":identity,"name":label,"command_name":command_name,"kind":kind,"platform":e.platform,"group":kind=="group","alexa":e.platform=="alexa_media","visible":stable_visibility(settings,identity,kind)}
+            discovered[eid]={"id":eid,"identity":identity,"name":label,"friendly_name":name,"command_name":command_name,"kind":kind,"platform":e.platform,"group":kind=="group","alexa":e.platform=="alexa_media","visible":stable_visibility(settings,identity,kind)}
         self.identities.update(new_ids)
         self.data["identities"]=self.identities
         self.data["names"]=self.names
@@ -138,11 +146,12 @@ class Runtime:
         name=clean(a.get("friendly_name"))
         if name and name!=new.entity_id and name!=self.names.get(d["identity"]):
             self.names[d["identity"]]=name
+            d["friendly_name"]=name
             d["name"]=self.data["settings"]["aliases"].get(new.entity_id) or name
             self.changed()
-        keys=("media_title","media_artist","media_album_name","entity_picture","volume_level","supported_features","group_members")
+        keys=("media_title","media_artist","media_album_name","entity_picture","volume_level","supported_features","group_members","shuffle")
         if old is None or new.state!=old.state or any(a.get(k)!=b.get(k) for k in keys):
-            if d["visible"]: self.notice()
+            if d["visible"] or d["kind"] in ("echo", "group"): self.notice()
         if not old or new.state!="playing" or not self.data["settings"]["logging"] or not d["alexa"]:
             return
         title,artist=clean(a.get("media_title")),clean(a.get("media_artist"))
@@ -179,7 +188,21 @@ class Runtime:
         for d in sorted(self.devices.values(),key=lambda x:x["name"].casefold()):
             st=self.hass.states.get(d["id"])
             a=st.attributes if st else {}
-            devices.append({**d,"state":st.state if st else "unavailable","title":clean(a.get("media_title")),"artist":clean(a.get("media_artist")),"album":clean(a.get("media_album_name")),"picture":safe_art(a.get("entity_picture")),"volume":a.get("volume_level"),"features":int(a.get("supported_features") or 0),"members":a.get("group_members") or []})
+            features = int(a.get("supported_features") or 0)
+            controls = [
+                action for action, feature in CONTROL_FEATURES.items()
+                if d["group"] or (st and st.state not in UNAVAILABLE and features & feature)
+            ]
+            shuffle = a.get("shuffle")
+            if type(shuffle) is bool and (d["group"] or self.supports(d["id"], MediaPlayerEntityFeature.SHUFFLE_SET)):
+                controls.append("shuffle")
+            devices.append({
+                **d, "state": st.state if st else "unavailable", "title": clean(a.get("media_title")),
+                "artist": clean(a.get("media_artist")), "album": clean(a.get("media_album_name")),
+                "picture": safe_art(a.get("entity_picture")), "volume": a.get("volume_level"),
+                "features": features, "members": a.get("group_members") or [], "controls": controls,
+                "shuffle": shuffle if type(shuffle) is bool else None,
+            })
         return {"version":VERSION,"settings":self.data["settings"],"fields":self.data["fields"],"history":self.data["history"],"devices":devices,"metrics":self.metrics,"webhook":self.data["webhook"],"last_command":self.last_command}
     def target(self,device,group):
         d=self.devices.get(device)
@@ -239,67 +262,134 @@ class Runtime:
         if not isinstance(fields,dict) or set(fields)-set(FIELDS) or any(not isinstance(v,str) for v in fields.values()):
             raise ValueError("Invalid music fields.")
         return {k:clean(fields.get(k),1000 if k=="command" else 300) for k in FIELDS}
-    async def playback(self,action,cfg,fields,source=""):
-        device,group,volume=cfg["device"],cfg["group"],cfg["volume"]
-        F=MediaPlayerEntityFeature
-        if action=="stop_all":
-            failures=0
-            targets=[d["id"] for d in self.devices.values() if d["visible"] and d["kind"] in ("echo","group") and self.hass.states.get(d["id"]) and self.hass.states.get(d["id"]).state=="playing" and self.supports(d["id"],F.STOP)]
-            # Avoid sending duplicate commands to active group members.
-            members=set()
-            for gid in targets:
-                if self.devices[gid]["group"]:
-                    members.update(self.hass.states.get(gid).attributes.get("group_members") or [])
-                    members.discard(gid)
-            for eid in targets:
-                if eid in members: continue
-                try: await self.service("media_stop",eid)
-                except (HomeAssistantError,ValueError): failures+=1
-            if failures: raise ValueError(f"Stop request failed on {failures} targets.")
-            return
-        group_name=self.target(device,group)
-        target=group or device
-        if action in ("play","voice_only"):
-            if self.devices[device]["kind"]!="echo":
+    def group_members(self, group):
+        state = self.hass.states.get(group)
+        reported = state.attributes.get("group_members") if state else None
+        return set(reported or ()) | set(self.data["settings"]["members"].get(group, ()))
+
+    def group_relay(self, group, preferred="", *, prefer_member=False):
+        echoes = {
+            eid for eid, player in self.devices.items()
+            if player["kind"] == "echo"
+            and (state := self.hass.states.get(eid)) and state.state not in UNAVAILABLE
+        }
+        members = sorted(self.group_members(group) & echoes)
+        if preferred in members or (preferred in echoes and not prefer_member):
+            return preferred
+        if members:
+            return members[0]
+        if preferred in echoes:
+            return preferred
+        if echoes:
+            return min(echoes)
+        raise ValueError("No individual Echo is available to relay the group command.")
+
+    async def transport(self, action, target, relay=""):
+        player = self.devices.get(target)
+        if not player:
+            raise ValueError("Choose a discovered player.")
+        group_commands = {"pause": "pause music", "resume": "resume music", "stop": "stop music",
+                          "next": "play next track", "previous": "play previous track"}
+        if player["group"]:
+            group = player["command_name"]
+            await self.voice(self.group_relay(target, relay), f"{group_commands[action]} on the {group} group")
+        elif self.supports(target, CONTROL_FEATURES[action]):
+            await self.service(transport_service(action), target)
+        else:
+            raise ValueError("This player does not advertise that control.")
+
+    async def set_volume(self, target, volume, relay=""):
+        player = self.devices.get(target)
+        if not player:
+            raise ValueError("Choose a discovered player.")
+        if player["group"]:
+            group = player["command_name"]
+            await self.voice(self.group_relay(target, relay), f"Set volume of {group} group to {volume} percent")
+        elif self.supports(target, MediaPlayerEntityFeature.VOLUME_SET):
+            await self.service("volume_set", target, volume_level=volume / 100)
+        else:
+            raise ValueError("This player does not support setting volume.")
+
+    async def toggle_shuffle(self, target, relay):
+        player = self.devices[target]
+        state = self.hass.states.get(target)
+        shuffle = state.attributes.get("shuffle") if state and state.state not in UNAVAILABLE else None
+        if type(shuffle) is not bool:
+            raise ValueError("This player does not report its shuffle setting.")
+        if player["group"]:
+            verb = "Disable" if shuffle else "Enable"
+            await self.voice(self.group_relay(target, relay), f'{verb} shuffle on the {player["command_name"]} group')
+        elif self.supports(target, MediaPlayerEntityFeature.SHUFFLE_SET):
+            await self.service("shuffle_set", target, shuffle=not shuffle)
+        else:
+            raise ValueError("This player does not support shuffle.")
+
+    async def stop_all(self, relay):
+        targets = [
+            eid for eid, player in self.devices.items()
+            if player["visible"] and player["kind"] in ("echo", "group")
+            and (state := self.hass.states.get(eid)) and state.state in ("playing", "paused")
+        ]
+        targets.sort(key=lambda eid: not self.devices[eid]["group"])
+        stopped_members = set()
+        failures = 0
+        for eid in targets:
+            group = self.devices[eid]["group"]
+            if eid in stopped_members and not group:
+                continue
+            try:
+                await self.transport("stop", eid, relay)
+                if group:
+                    stopped_members.update(self.group_members(eid))
+            except (HomeAssistantError, ValueError):
+                failures += 1
+        if failures:
+            raise ValueError(f"Stop request failed on {failures} targets.")
+
+    async def move_music(self, source, destination, relay=""):
+        target = self.devices.get(destination) if isinstance(destination, str) else None
+        if not target or target["kind"] not in ("echo", "group") or source == destination:
+            raise ValueError("Choose a different destination Echo or speaker group.")
+        if not target["group"]:
+            self.target(destination, "")
+        if self.devices.get(source, {}).get("group"):
+            source = self.group_relay(source, relay, prefer_member=True)
+        else:
+            self.target(source, "")
+        if self.devices.get(source, {}).get("kind") != "echo":
+            raise ValueError("Choose an Echo or speaker group as the current player.")
+        name = target["command_name"]
+        destination_name = f"{name} group" if target["group"] else name
+        await self.voice(source, f"Move music to {destination_name}")
+
+    async def playback(self, action, cfg, fields, destination=""):
+        device, group, volume = cfg["device"], cfg["group"], cfg["volume"]
+        target = group or device
+        if action == "stop_all":
+            await self.stop_all(device)
+        elif action == "move":
+            await self.move_music(target, destination, device)
+        elif action in ("play", "voice_only"):
+            group_name = self.target(device, group)
+            if self.devices[device]["kind"] != "echo":
                 raise ValueError("Song and Alexa voice playback require an Echo. Use native transport for other players.")
-            command=play_command(fields,cfg["provider"],group_name)
-            if action=="play" and not fields.get("command"):
+            command = play_command(fields, cfg["provider"], group_name)
+            if action == "play" and not fields.get("command"):
                 if group_name:
-                    # Preserve the proven group-volume command.
-                    await self.voice(device,f"Set volume of {group_name} group to {volume} percent")
-                elif self.supports(device,F.VOLUME_SET):
-                    await self.service("volume_set",device,volume_level=volume/100)
-            await self.voice(device,command)
-        elif action=="volume":
-            if group_name:
-                await self.voice(device,f"Set volume of {group_name} group to {volume} percent")
-            elif self.supports(device,F.VOLUME_SET):
-                await self.service("volume_set",device,volume_level=volume/100)
-            else: raise ValueError("This player does not support setting volume.")
-        elif action in ("pause","resume","stop","next","previous"):
-            feature={"pause":F.PAUSE,"resume":F.PLAY,"stop":F.STOP,"next":F.NEXT_TRACK,"previous":F.PREVIOUS_TRACK}[action]
-            if self.supports(target,feature):
-                await self.service(transport_service(action),target)
-            elif group_name:
-                verb={"next":"Play next track","previous":"Play previous track","stop":"Stop music","pause":"Pause music","resume":"Resume music"}[action]
-                await self.voice(device,f"{verb} on the {group_name} group")
-            else: raise ValueError("This player does not advertise that control.")
-        elif action=="move":
-            if not source or source==target or self.devices.get(source,{}).get("kind")!="echo":
-                raise ValueError("Choose a different individual Echo that is currently playing.")
-            src=self.hass.states.get(source)
-            if not src or src.state!="playing":
-                raise ValueError("The source Echo must currently be playing.")
-            if group_name:
-                await self.voice(source,"Move my music to "+group_name)
-            else:
-                if self.devices[device]["kind"]!="echo":
-                    raise ValueError("Moving an Alexa queue requires a destination Echo.")
-                await self.voice(source,"Pause")
-                try: await self.voice(device,"Resume music here")
-                except Exception as exc:
-                    raise ValueError("Source pause was submitted but destination resume failed. Resume on the source if needed.") from exc
-        else: raise ValueError("Unknown playback action.")
+                    await self.set_volume(group, volume, device)
+                elif self.supports(device, MediaPlayerEntityFeature.VOLUME_SET):
+                    current = self.hass.states.get(device).attributes.get("volume_level")
+                    if current != volume / 100:
+                        await self.set_volume(device, volume)
+                        await asyncio.sleep(1)
+            await self.voice(device, command)
+        elif action == "volume":
+            await self.set_volume(target, volume, device)
+        elif action in ("pause", "resume", "stop", "next", "previous"):
+            await self.transport(action, target, device)
+        else:
+            raise ValueError("Unknown playback action.")
+
     async def metadata(self,url):
         url=apple_url(url)
         self.metrics["metadata_requests"]+=1
@@ -378,10 +468,30 @@ async def ws_action(hass,connection,msg):
                 merged={ (track_key(x),x.get("source_id"),x.get("timestamp")):x for x in rows+r.data["history"] }
                 r.data["history"]=sorted(merged.values(),key=lambda x:x.get("timestamp",""),reverse=True)[:LIMIT]
                 r.changed()
+            elif action == "player_control":
+                target, control = p.get("target"), p.get("control")
+                if not isinstance(target, str) or not r.devices.get(target, {}).get("visible"):
+                    raise ValueError("Choose a player shown on the Players page.")
+                relay = r.data["settings"]["device"]
+                if control == "volume":
+                    volume = p.get("volume")
+                    if type(volume) is not int or not 0 <= volume <= 100:
+                        raise ValueError("Choose a volume from 0 to 100.")
+                    await r.set_volume(target, volume, relay)
+                elif control == "shuffle":
+                    await r.toggle_shuffle(target, relay)
+                elif control in ("pause", "resume", "stop", "next", "previous"):
+                    await r.transport(control, target, relay)
+                else:
+                    raise ValueError("Unknown player control.")
             elif action in ("play","pause","resume","stop","move","volume","stop_all","next","previous","voice_only"):
                 cfg=r.validated_settings(p.get("settings",{}))
                 fields=r.validated_fields(p.get("fields",r.data["fields"]))
-                await r.playback(action,cfg,fields,p.get("source",""))
+                destination = p.get("destination", "")
+                if action == "move" and isinstance(p.get("source"), str) and not destination:
+                    await r.move_music(p["source"], cfg["group"] or cfg["device"], cfg["device"])
+                else:
+                    await r.playback(action, cfg, fields, destination)
                 r.data["settings"],r.data["fields"]=cfg,fields
                 r.changed()
             else:
@@ -430,7 +540,7 @@ async def async_setup_entry(hass,entry):
     r.registry_unsub=hass.bus.async_listen("entity_registry_updated",r.registry_changed)
     r.device_unsub=hass.bus.async_listen("device_registry_updated",r.registry_changed)
     webhook.async_register(hass,DOMAIN,"Foxy FM Apple Music share",r.data["webhook"],receive,local_only=True,allowed_methods=("POST",))
-    await panel_custom.async_register_panel(hass,webcomponent_name="foxy-fm-panel",frontend_url_path=PANEL,module_url=f"{STATIC}/panel.js",sidebar_title="Foxy FM",sidebar_icon="mdi:fox",require_admin=True)
+    await panel_custom.async_register_panel(hass,webcomponent_name="foxy-fm-panel",frontend_url_path=PANEL,module_url=f"{STATIC}/panel.js",sidebar_title="Foxy FM",sidebar_icon="mdi:radio-fm",require_admin=True)
     return True
 
 async def async_unload_entry(hass,entry):

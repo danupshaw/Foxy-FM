@@ -74,7 +74,10 @@ def play_command(fields, provider, group=""):
         command = f"Play songs by {artist}"
     else:
         raise ValueError("Enter a playlist, artist, or a song/album with artist.")
-    return command + f" from {clean(provider) or 'Apple Music'}" + (f" on the {group} group" if group else "")
+    provider = clean(provider) or "Apple Music"
+    if group:
+        return f"{command} from {provider} on the {group} group"
+    return f"{command} on {provider}"
 
 def slug(value):
     value = unicodedata.normalize("NFKC",clean(value))
@@ -84,7 +87,7 @@ def slug(value):
 def lyric_links(title,artist):
     a,t = slug(artist),slug(title)
     return ("https://genius.com/"+a+"-"+t+"-lyrics",
-            "https://www.musixmatch.com/search/"+quote(clean(artist)+" "+clean(title),safe=""))
+            "https://www.google.com/search?q="+quote(clean(title)+" "+clean(artist)+" lyrics Musixmatch",safe=""))
 
 def player_kind(platform, model, model_id, override=""):
     """Provider hardware metadata, never the entity's display name."""

@@ -7,7 +7,7 @@ from homeassistant.components.media_player import MediaPlayerEntityFeature as F
 
 async def main():
     saved={"settings":{"provider":"Apple Music","device":"media_player.a","group":"","volume":42,"autoplay":False,"logging":True,"aliases":{},"members":{}},"fields":{"song":"Track","artist":"Artist","album":"","playlist":"","command":""},"history":[{"media_title":"Track","artist":"Artist","timestamp":"2026-01-01T00:00:00+00:00","echo_used":"A","source_id":"media_player.a","entity_picture":"","lyrics_url":"https://genius.com/Artist-Track-lyrics","musixmatch_url":"https://www.musixmatch.com/lyrics/Artist/Track"}],"webhook":"fixture-private-token"}
-    st=SimpleNamespace(state="playing",attributes={"supported_features":int(F.PAUSE|F.PLAY|F.STOP|F.NEXT_TRACK|F.PREVIOUS_TRACK|F.VOLUME_SET)})
+    st=SimpleNamespace(state="playing",attributes={"supported_features":int(F.PAUSE|F.PLAY|F.STOP|F.NEXT_TRACK|F.PREVIOUS_TRACK|F.VOLUME_SET|F.SHUFFLE_SET), "shuffle": False})
     hass=Mock()
     hass.states={"media_player.a":st,"media_player.b":st,"media_player.g":st}
     hass.services.async_call=AsyncMock()
@@ -23,16 +23,33 @@ async def main():
         r.changed=Mock()
         r.devices={eid:{"id":eid,"kind":kind,"group":kind=="group","name":name,"command_name":name,"visible":True} for eid,kind,name in [("media_player.a","echo","A"),("media_player.b","echo","B"),("media_player.g","group","Group")]}
         cfg=dict(r.data["settings"],group="media_player.g")
-        await r.playback("stop",cfg,r.data["fields"])
-        assert hass.services.async_call.call_args.args[:2]==("media_player","media_stop")
-        assert hass.services.async_call.call_args.args[2]["entity_id"]=="media_player.g"
-        await r.playback("next",cfg,r.data["fields"])
-        assert hass.services.async_call.call_args.args[1]=="media_next_track"
-        cfg=dict(cfg,device="media_player.b",group="")
-        await r.playback("move",cfg,r.data["fields"],"media_player.a")
-        calls=hass.services.async_call.call_args_list
-        assert calls[-2].args[2]["entity_id"]=="media_player.a" and calls[-2].args[2]["media_content_id"]=="Pause"
-        assert calls[-1].args[2]["entity_id"]=="media_player.b" and calls[-1].args[2]["media_content_id"]=="Resume music here"
-        assert r.last_command["target"]=="media_player.b"
-        print("PASS: representative 0.1.0 store preserved, group stop/next, move source/destination, diagnostics")
+        await r.playback("stop", cfg, r.data["fields"])
+        assert hass.services.async_call.call_args.args == (
+            "media_player", "play_media",
+            {"entity_id": "media_player.a", "media_content_type": "custom",
+             "media_content_id": "stop music on the Group group"},
+        )
+        await r.playback("next", cfg, r.data["fields"])
+        assert r.last_command["command"] == "play next track on the Group group"
+        await r.playback("stop", dict(cfg, group=""), r.data["fields"])
+        assert hass.services.async_call.call_args.args[1] == "media_stop"
+        await r.playback("move", dict(cfg, group=""), r.data["fields"], "media_player.b")
+        assert r.last_command["target"] == "media_player.a"
+        assert r.last_command["command"] == "Move music to B"
+        await r.playback("move", dict(cfg, group=""), r.data["fields"], "media_player.g")
+        assert r.last_command["command"] == "Move music to Group group"
+        await r.playback("move", cfg, r.data["fields"], "media_player.b")
+        assert r.last_command["command"] == "Move music to B"
+        r.data["settings"]["members"]["media_player.g"] = ["media_player.a"]
+        await r.playback("stop_all", cfg, r.data["fields"])
+        assert [call.args[2]["entity_id"] for call in hass.services.async_call.call_args_list[-2:]] == [
+            "media_player.a", "media_player.b"
+        ]
+        await r.toggle_shuffle("media_player.b", "media_player.a")
+        assert hass.services.async_call.call_args.args == (
+            "media_player", "shuffle_set", {"entity_id": "media_player.b", "shuffle": True},
+        )
+        await r.toggle_shuffle("media_player.g", "media_player.a")
+        assert r.last_command["command"] == "Enable shuffle on the Group group"
+        print("PASS: populated store, group voice transport, individual stop, move routing and diagnostics")
 asyncio.run(main())

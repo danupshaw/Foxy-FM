@@ -27,6 +27,10 @@ class ModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):m.parse_apple("<title>Error</title>","https://music.apple.com/us/album/a/1")
     def test_command(self):
         self.assertEqual(m.play_command({"song":"Song","artist":"Artist"},"Apple Music","Kitchen"),"Play the song Song by Artist from Apple Music on the Kitchen group")
+        self.assertEqual(
+            m.play_command({"song": "Talk on Indolence", "artist": "The Avett Brothers"}, "Apple Music"),
+            "Play the song Talk on Indolence by The Avett Brothers on Apple Music",
+        )
         self.assertEqual(m.play_command({"command":"test"},"Apple Music"),"test")
         with self.assertRaises(ValueError):m.play_command({"song":"Song"},"Apple Music")
     def test_dedupe(self):

@@ -10,6 +10,12 @@
 - Publish numbered GitHub releases for installation and updates via Marketplace's custom repository URL. Do not submit Foxy FM to the searchable/default Marketplace catalog or initiate public catalog discovery/listing until the maintainer explicitly approves that change.
 - Keep original YAML installation and household data separate from public integration code. Never include private listening history, household names, credentials, or private webhook URLs in release artifacts.
 
+## 0.2.1 — playback controls and device selection
+
+- Verify the sidebar, integration artwork, history track loading, destination selection, and Players controls on desktop and mobile.
+- Retest group Stop on an active Alexa speaker group, moves to individual Echos and groups, and playback of a track that resolves when spoken to Alexa.
+- Check that an update from 0.2.0 retains playback history, player selection, and Shortcut settings.
+
 ## 0.2.0 — automatic discovery, player selection, live compatibility and migration
 
 ### First-install feedback — implementation in 0.2.0; live retest pending (2026-12-09)
@@ -31,7 +37,7 @@
 
 ### 0.2.0 follow-up verification
 - Verify group stop, previous/next, individual transfer, friendly names across restart, immediate Now Playing even when history is disabled, Musixmatch search and difficult song matching. Verify visibility, automatic discovery, and native non-Alexa controls. Confirm settings/history persistence through upgrade.
-- Compare original dashboard side by side; remaining visual parity, inline lyrics and polished branding are still open. Final DJ artwork selected; implementation queued for the next authorized update. No catalog submission.
+- Compare original dashboard side by side; remaining visual parity, inline lyrics and polished branding are still open. The radio DJ wordmark is included in 0.2.1. No catalog submission.
 - Keep privacy remediation as the next priority after functioning-version verification; no historical rewrite in this release.
 
 ## Priority milestone — public repository privacy cleanup (immediately after first functioning integration)
