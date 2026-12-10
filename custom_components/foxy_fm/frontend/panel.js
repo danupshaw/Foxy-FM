@@ -46,7 +46,9 @@ class FoxyFMPanel extends HTMLElement {
   constructor(){super();this.attachShadow({mode:"open"});this.data=null;this.busy=false;this.dirty=false;this.tab="player";this.generation=0;this.settingsDraft=null;this.historyLimit=30;this.nowKey="";this.refreshQueued=false;}
   set hass(h) {
     this._hass = h;
-    for (const card of this.playersArea?.querySelectorAll("mini-media-player") || []) card.hass = h;
+    for (const card of this.playersArea?.querySelectorAll(".legacy-player") || []) {
+      this.updateMiniPlayers(card, h);
+    }
     if (this.isConnected && !this.data && !this.loading) this.load();
   }
   connectedCallback(){if(this._hass)this.load();}
@@ -106,14 +108,24 @@ class FoxyFMPanel extends HTMLElement {
   }
 
   loadTrack(row) {
-    this.data.fields = {song: row.media_title || "", artist: row.artist || "",
-                        album: row.album || "", playlist: "", command: ""};
-    this.tab = "player";
+    if (this.busy) return;
+    const track = {song: row.media_title || row.title || "", artist: row.artist || "",
+                   album: row.album || "", playlist: "", command: ""};
+    if (this.tab !== "player") {
+      this.data.fields = track;
+      this.tab = "player";
+      this.render();
+    }
+    for (const [key, value] of Object.entries(track)) this.inputs[key].value = value;
     this.dirty = true;
-    this.render();
-    this.shadowRoot.querySelector("header").scrollIntoView({block: "start"});
-    this.inputs.song.focus({preventScroll: true});
-    this.status.textContent = "Track loaded. Press Play when ready.";
+    this.feedbackAtControls("Loaded " + track.song + ". Press Play when ready.", this.inputs.song);
+  }
+
+  feedbackAtControls(message, field) {
+    this.status.textContent = message;
+    this.controlsFeedback.textContent = message;
+    field.scrollIntoView?.({block: "center"});
+    field.focus({preventScroll: true});
   }
 
   drawHistory() {
@@ -145,8 +157,42 @@ class FoxyFMPanel extends HTMLElement {
   drawCommand(){if(!this.commandArea)return;const c=this.data.last_command;const k=JSON.stringify(c);if(this.commandKey===k)return;this.commandKey=k;this.commandArea.replaceChildren();if(!c){this.commandArea.append(this.el("p","No command sent yet.","muted"));return;}this.commandArea.append(this.el("strong",c.name+" · "+c.status),this.el("p",c.command),this.el("small",c.action+" → "+c.target+" · "+new Date(c.time).toLocaleString()));this.button("Copy command",async()=>{try{await navigator.clipboard.writeText(c.command);this.status.textContent="Copied command.";}catch{this.status.textContent="Copy unavailable; select the command text.";}},this.commandArea,"command-copy");}
   drawSelected(){if(!this.selectedArea)return;this.updateMoveControls();const id=this.inputs.group?.value||this.inputs.device?.value;const d=this.data.devices.find(x=>x.id===id);const k=JSON.stringify(d||null);if(k===this.selectedKey)return;this.selectedKey=k;this.selectedArea.replaceChildren();if(!d){this.selectedArea.append(this.el("p","Select a player.","muted"));return;}this.mediaCard(this.selectedArea,d);}
   mediaCard(parent,d){const row=this.el("div",undefined,"now");this.art(row,d,"art");const info=this.el("div");info.append(this.el("strong",d.name),this.el("p",(d.title||"No active track")+(d.artist?" · "+d.artist:"")),this.el("small",d.state+(d.volume!=null?" · "+Math.round(d.volume*100)+"%":"")));row.append(info);parent.append(row);if(d.title){const links=this.el("div",undefined,"actions");this.lyrics(links,d);parent.append(links);}}
-  drawNow(){if(!this.nowArea)return;const ds=this.visible().filter(d=>["playing","paused"].includes(d.state)&&d.title);const k=JSON.stringify(ds);if(k!==this.nowKey){this.nowKey=k;this.nowArea.replaceChildren();if(!ds.length)this.nowArea.append(this.el("p","No visible players are currently playing or paused.","muted"));for(const d of ds){const box=this.el("article");const body=this.el("div");this.mediaCard(body,d);const a=this.el("div",undefined,"actions");if(d.kind!=="group"){this.button("Select",()=>{if(this.inputs.device){this.inputs.device.value=d.id;this.inputs.group.value="";this.dirty=true;this.drawSelected();}},a);}body.append(a);box.append(body);this.nowArea.append(box);}}this.drawSelected();}
+  drawNow() {
+    if (!this.nowArea) return;
+    const playing = this.visible().filter(d => ["playing", "paused"].includes(d.state) && d.title);
+    const key = JSON.stringify(playing);
+    if (key !== this.nowKey) {
+      this.nowKey = key;
+      this.nowArea.replaceChildren();
+      if (!playing.length) {
+        this.nowArea.append(this.el("p", "No visible players are currently playing or paused.", "muted"));
+      }
+      for (const player of playing) {
+        const card = this.el("article");
+        const body = this.el("div");
+        this.mediaCard(body, player);
+        const actions = this.el("div", undefined, "actions");
+        this.button("Load track", () => this.loadTrack(player), actions);
+        this.button("Use as playback target", () => {
+          if (this.busy) return;
+          if (!player.group) this.inputs.device.value = player.id;
+          this.inputs.group.value = player.group ? player.id : "";
+          this.dirty = true;
+          this.drawSelected();
+          this.feedbackAtControls("Playback target set to " + player.name + ".",
+            player.group ? this.inputs.group : this.inputs.device);
+        }, actions);
+        body.append(actions);
+        card.append(body);
+        this.nowArea.append(card);
+      }
+    }
+    this.drawSelected();
+  }
   player(main){const columns=this.el("div",undefined,"columns"),left=this.el("div"),right=this.el("div");columns.append(left,right);main.append(columns);const sec=this.el("section");left.append(sec);sec.append(this.el("h2","🎵 Music controls"));const grid=this.el("div",undefined,"grid");sec.append(grid);const s=this.data.settings,vs=this.visible();this.select(grid,"Player / Alexa relay","device",s.device,[["","Choose a player"],...vs.filter(d=>!d.group).map(d=>[d.id,d.name+(["unavailable","unknown"].includes(d.state)?" (offline)":"")])]);this.select(grid,"Echo speaker group","group",s.group,[["","Individual player"],...vs.filter(d=>d.group).map(d=>[d.id,d.name])]);const vol=this.field(sec,"Volume — "+s.volume+"%","volume",s.volume,"range");vol.min=0;vol.max=100;vol.step=1;vol.oninput=()=>{vol.parentElement.firstChild.textContent="Volume — "+vol.value+"%";this.dirty=true;};const vactions=this.el("div",undefined,"actions");sec.append(vactions);this.button("Set volume",()=>this.run("volume"),vactions);const music=this.el("div",undefined,"grid");sec.append(music);for(const k of ["song","artist","album","playlist"])this.field(music,k[0].toUpperCase()+k.slice(1),k,this.data.fields[k]);this.field(sec,"Custom Alexa command (overrides music fields)","command",this.data.fields.command);const a=this.el("div",undefined,"actions");sec.append(a);for(const [label,action,cl] of [["▶ Play","play","primary"],["⏮ Previous","previous",""],["⏸ Pause","pause",""],["▶ Resume","resume",""],["⏭ Next","next",""],["⏹ Stop","stop",""],["Stop all visible Echos","stop_all","danger"]])this.button(label,()=>{if(action==="stop_all"&&!confirm("Stop all currently playing visible Echo devices/groups?"))return;this.run(action);},a,cl);this.button("Clear music fields",()=>{for(const k of ["song","artist","album","playlist","command"])this.inputs[k].value="";this.dirty=true;},a);this.button("Save without playing",()=>this.run("save"),a);sec.append(this.el("small","Save your player, volume and music fields for next time."));
+    this.controlsFeedback = this.el("p", undefined, "muted");
+    this.controlsFeedback.setAttribute("role", "status");
+    sec.append(this.controlsFeedback);
     const move = this.el("div", undefined, "move-controls");
     move.append(this.el("h3", "Move music"), this.el("small", "Choose where to move playback from the player or group selected above."));
     this.select(move, "Destination", "destination", this.moveDestination, []);
@@ -210,28 +256,60 @@ class FoxyFMPanel extends HTMLElement {
     })();
   }
 
-  legacyPlayer(card, player) {
-    if (!customElements.get("mini-media-player") || !this._hass?.states?.[player.id]) return false;
-    const base = {entity: player.id, group: true, volume_stateless: false, toggle_power: true,
-                  source: "icon", info: "scroll"};
-    const cover = this.el("mini-media-player");
-    cover.setConfig({...base, artwork: "full-cover", hide: {power: true, source: true, name: true,
-      icon: true, info: true, controls: true, volume: true, progress: true}});
-    const controls = this.el("mini-media-player");
-    controls.setConfig({...base, name: player.name, artwork: "none", hide: {power: true, source: true,
-      progress: true, shuffle: player.group, controls: player.group, volume: player.group}});
-    cover.hass = controls.hass = this._hass;
-    card.classList.add("legacy-player");
-    card.append(cover, controls);
-    return true;
+  mountMiniPlayers(card, player, summary, nativeControls) {
+    if (!customElements.get("mini-media-player") || !this._hass?.states?.[player.id]) return;
+    const legacy = this.el("div", undefined, "legacy-player");
+    legacy.hidden = true;
+    const fallback = () => {
+      summary.hidden = nativeControls.hidden = false;
+      legacy.remove();
+    };
+    try {
+      const base = {type: "custom:mini-media-player", entity: player.id, group: true,
+                    volume_stateless: false, toggle_power: true, source: "icon", info: "scroll"};
+      const cover = this.el("mini-media-player");
+      cover.setConfig({...base, artwork: "full-cover", hide: {power: true, source: true, name: true,
+        icon: true, info: true, controls: true, volume: true, progress: true}});
+      const controls = this.el("mini-media-player");
+      controls.setConfig({...base, name: player.name, artwork: "none", hide: {power: true, source: true,
+        progress: true, shuffle: player.group, controls: player.group, volume: player.group}});
+      legacy.addEventListener("foxy-mini-player-error", fallback, {once: true});
+      legacy.append(cover, controls);
+      card.prepend(legacy);
+      this.updateMiniPlayers(legacy, this._hass);
+      Promise.all([cover.updateComplete, controls.updateComplete]).then(() => {
+        if (!legacy.isConnected) return;
+        if (!controls.shadowRoot?.querySelector("ha-card")) {
+          fallback();
+          return;
+        }
+        legacy.hidden = false;
+        summary.hidden = true;
+        nativeControls.hidden = !player.group;
+      }).catch(fallback);
+    } catch {
+      fallback();
+    }
+  }
+
+  updateMiniPlayers(container, hass) {
+    const failed = () => container.dispatchEvent(new Event("foxy-mini-player-error"));
+    for (const card of container.querySelectorAll("mini-media-player")) {
+      try {
+        card.hass = hass;
+        card.updateComplete?.catch(failed);
+      } catch {
+        failed();
+        return;
+      }
+    }
   }
 
   drawPlayers() {
     if (!this.playersArea) return;
     const players = this.visible();
     const miniRegistered = Boolean(customElements.get("mini-media-player"));
-    const key = JSON.stringify(players.map(p => miniRegistered && this._hass?.states?.[p.id] && !p.group ?
-      [p.id, p.name, "mini-media-player"] : [p, miniRegistered]));
+    const key = JSON.stringify(players.map(player => [player, miniRegistered && Boolean(this._hass?.states?.[player.id])]));
 
     if (this.playersKey === key) return;
     this.playersKey = key;
@@ -243,12 +321,9 @@ class FoxyFMPanel extends HTMLElement {
     for (const player of players) {
       const card = this.el("article", undefined, "player-card");
       card.dataset.player = player.id;
-      const legacy = this.legacyPlayer(card, player);
-      if (!legacy) this.mediaCard(card, player);
-      if (legacy && !player.group) {
-        this.playersArea.append(card);
-        continue;
-      }
+      const summary = this.el("div");
+      this.mediaCard(summary, player);
+      const nativeControls = this.el("div");
       const actions = this.el("div", undefined, "actions");
       const send = (control, volume) => this.act("player_control", {target: player.id, control, volume});
       for (const [control, label] of [["resume", "Play"], ["previous", "Previous"], ["pause", "Pause"],
@@ -280,8 +355,10 @@ class FoxyFMPanel extends HTMLElement {
       set.dataset.control = "set-volume";
       set.disabled = volume.disabled;
       label.insertBefore(volume, set);
-      card.append(actions, label);
+      nativeControls.append(actions, label);
+      card.append(summary, nativeControls);
       this.playersArea.append(card);
+      this.mountMiniPlayers(card, player, summary, nativeControls);
       if (focusedId === player.id && focusedControl) {
         card.querySelector('[data-control="' + focusedControl + '"]')?.focus({preventScroll: true});
       }
@@ -305,11 +382,6 @@ class FoxyFMPanel extends HTMLElement {
       [["type", "Player type"], ["area", "Room or area"], ["name", "Name A–Z"]]);
     const bar = this.el("div", undefined, "device-picker-bar");
     section.append(bar);
-    const bulkField = this.el("div");
-    bar.append(bulkField);
-    const bulk = this.select(bulkField, "Change visibility for all filtered players", "device_bulk", "",
-      [["", "Choose an action"], ["visible", "Show all filtered players"], ["hidden", "Hide all filtered players"]]);
-    bulkField.append(this.el("small", "Applies to every result below. Select Save selection to apply your changes.", "muted"));
     const actions = this.el("div", undefined, "actions");
     bar.append(actions);
     this.button("Refresh discovery", () => this.refreshDiscovery(), actions);
@@ -396,19 +468,11 @@ class FoxyFMPanel extends HTMLElement {
         list.append(details);
       }
       if (!devices.length) list.append(this.el("p", "No matching players."));
-      bulk.disabled = !devices.length;
       sync();
     };
     search.oninput = () => { this.deviceSearch = search.value; draw(); };
     show.onchange = () => { this.deviceFilter = show.value; draw(); };
     group.onchange = () => { this.deviceGroup = group.value; draw(); };
-    bulk.onchange = () => {
-      if (!bulk.value) return;
-      for (const device of matches()) settings.visibility[device.identity] = bulk.value === "visible";
-      bulk.value = "";
-      changed();
-      draw();
-    };
     draw();
   }
 
