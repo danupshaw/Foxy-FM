@@ -23,7 +23,7 @@ from .model import FIELDS, LIMIT, clean, apple_url, parse_apple, play_command, l
 DOMAIN = "foxy_fm"
 VERSION = "0.2.0"
 PANEL = "foxy-fm"
-STATIC = f"/foxy_fm_static/{VERSION}/panel.js"
+STATIC = f"/foxy_fm_static/{VERSION}"
 EVENT = "foxy_fm_updated"
 DEFAULTS = {"provider":"Apple Music","device":"","group":"","volume":30,"autoplay":False,"logging":True,"aliases":{},"members":{},"visibility":{},"kinds":{},"auto_show":True}
 UNAVAILABLE = {"unknown","unavailable"}
@@ -412,7 +412,13 @@ async def receive(hass,webhook_id,request):
 async def async_setup(hass,config):
     websocket_api.async_register_command(hass,ws_get)
     websocket_api.async_register_command(hass,ws_action)
-    await hass.http.async_register_static_paths([StaticPathConfig(STATIC,str(Path(__file__).parent/"frontend"/"panel.js"),False)])
+    integration_path = Path(__file__).parent
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(f"{STATIC}/panel.js", str(integration_path / "frontend" / "panel.js"), False),
+            StaticPathConfig(f"{STATIC}/wordmark.png", str(integration_path / "brand" / "icon.png"), True),
+        ]
+    )
     return True
 
 async def async_setup_entry(hass,entry):
@@ -424,7 +430,7 @@ async def async_setup_entry(hass,entry):
     r.registry_unsub=hass.bus.async_listen("entity_registry_updated",r.registry_changed)
     r.device_unsub=hass.bus.async_listen("device_registry_updated",r.registry_changed)
     webhook.async_register(hass,DOMAIN,"Foxy FM Apple Music share",r.data["webhook"],receive,local_only=True,allowed_methods=("POST",))
-    await panel_custom.async_register_panel(hass,webcomponent_name="foxy-fm-panel",frontend_url_path=PANEL,module_url=STATIC,sidebar_title="Foxy FM",sidebar_icon="mdi:fox",require_admin=True)
+    await panel_custom.async_register_panel(hass,webcomponent_name="foxy-fm-panel",frontend_url_path=PANEL,module_url=f"{STATIC}/panel.js",sidebar_title="Foxy FM",sidebar_icon="mdi:fox",require_admin=True)
     return True
 
 async def async_unload_entry(hass,entry):

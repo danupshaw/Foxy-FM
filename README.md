@@ -1,4 +1,7 @@
-# Foxy FM 🦊
+# Foxy FM
+
+<img src="custom_components/foxy_fm/brand/icon.png" alt="Foxy FM radio DJ wordmark" width="180">
+
 Music playback and management center for Home Assistant and Amazon Echo.
 
 **Version 0.2.0 — enhanced integration test release.** Live testing is still required for provider-dependent playback operations.
@@ -51,7 +54,7 @@ One config entry; registry-indexed state listener for discovered Alexa media pla
 - Select a destination player and optional group. For Move music, select the currently playing individual Echo as source. Individual-to-individual move submits Pause to the source, then Resume music here to the destination; group move sends a request from the source. Alexa/provider support determines whether a queue transfers.
 - Group transport prefers native media_player actions on the selected group; an unsupported action falls back to a voice request where possible. Stop all is limited to currently playing visible Echo devices/groups. Last command shows the actual service target, command and submission status, not proof of Alexa playback.
 - If a song is not recognized, add the album to narrow the query or enter a custom Alexa command. Inspect Last command rather than assuming catalog availability. The Musixmatch button now searches by artist and title instead of guessing a direct track URL; service access and match results are not guaranteed.
-- Remember defaults saves selection and fields without starting playback; playback actions also save them. Changes to visibility are committed with Save settings. The approved [radio DJ wordmark](artwork/icons/03-warm-orange-and-cream/01-radio-wordmark.png) is scheduled to become the default repository and integration artwork in the next release. The installed 0.2.0 artwork is unchanged.
+- Remember defaults saves selection and fields without starting playback; playback actions also save them. Changes to visibility are committed with Save settings.
 
 ## Testing and releases
 Run `python3 -m unittest discover -s tests -v` and `node --check custom_components/foxy_fm/frontend/panel.js`. The release validation workflow is intended to gate tagged releases on unit/syntax/package and HA import checks. Live playback, iOS, group behavior, update retention and migration are acceptance tests, not yet verified. See [roadmap](ROADMAP.md) and [release notes](RELEASE_NOTES.md). Custom-repository Marketplace distribution uses the versioned release tag matching manifest and sidebar, and the release notes are intended for Settings > Updates. Verify actual Marketplace display after publishing; downloading from the default branch is not equivalent to a verified release.
