@@ -4,15 +4,14 @@
 
 Music playback and management center for Home Assistant and Amazon Echo.
 
-**Version 0.2.1**
+**Version 0.2.2**
 
 ## Release summary
 
-- Restored the sidebar icon and added the radio DJ wordmark.
-- Made controls and history rows more compact. Load a track from History into Controls without starting playback.
-- Added Device Selection with search, bulk show or hide, and a floating Save selection button. Players shows each selected device, its current track, and its playback and volume controls.
-- Moved the destination picker into Music controls and restored Alexa voice commands for speaker-group transport.
-- Clarified Save without playing and Apple Music Shortcut autoplay. Replaced the direct Musixmatch link with a web search for the track and artist.
+- Group Stop, Pause, and Resume now send a short playback command to a member Echo. Group playback supports two word orders in Settings.
+- Device Selection now uses a grid of player cards with a visibility menu on each card. Bulk actions explain which players they affect.
+- The Players page uses the original Foxy FM Mini Media Player layout when the dashboard resource is installed. Built-in controls are available on other installations.
+- The Foxy FM icon now has transparent corners.
 
 ## Features
 - Discover Alexa Media Player media entities and select individual Echo or multiroom group; edit Alexa command aliases and confirm group membership.
@@ -51,8 +50,10 @@ One config entry; registry-indexed state listener for discovered Alexa media pla
 
 ## Controls and troubleshooting
 - To move playback, select the current Echo or group in Controls. Choose the new Echo or group under **Move music**. Alexa decides whether it can transfer the active queue.
-- Group controls send a named Alexa command through an available individual Echo. Last command sent shows the command, the Echo it went to, and whether Home Assistant submitted it. Check playback on the speaker to confirm the result.
+- Group Stop, Pause, Resume, and track navigation go through a member Echo. If group membership is missing, confirm it in **Device Selection → Alexa options**. Use **Set volume** to adjust a group separately. **Last command sent** shows the wording and Echo.
 - Use **Load into Controls** in History to fill in a track and artist. Press Play to send the command. If Alexa still has trouble finding a track, try specifying the album or entering the exact phrase in **Custom Alexa command**.
+- Choose **Settings → Speaker group request wording** to put the group before or after the music provider. Use the exact provider name Alexa recognizes. The **Custom Alexa command** field sends the entered phrase as-is.
+- **Players** uses Mini Media Player if its JavaScript module is already registered in Home Assistant dashboard resources. Echo groups keep Foxy FM transport and volume controls.
 - **Save without playing** keeps your chosen player, volume, and music fields for next time. Device Selection has its own **Save selection** button.
 - **Search for lyrics** opens a web search for the song, artist, and Musixmatch. Genius remains a direct link.
 

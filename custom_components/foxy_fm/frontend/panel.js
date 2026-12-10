@@ -1,14 +1,23 @@
-/* Foxy FM 0.2.1 — native web component; no polling or external libraries. */
-const VERSION="0.2.1";
+/* Foxy FM 0.2.2 — native web component; no polling or external libraries. */
+const VERSION="0.2.2";
 const STYLE=":host{display:block;min-height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font:inherit;--fox:#ff914d;--ink:#292523}*{box-sizing:border-box}main{max-width:1480px;margin:auto;padding:16px 18px 64px}header{padding:18px 20px;background:linear-gradient(115deg,#282321,#503128);border:1px solid #b76c3a;border-radius:20px;color:#fff0db}h1{font-size:30px;letter-spacing:1.5px;margin:0;color:#ffad72}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:8px 0}small,.muted{color:var(--secondary-text-color)}header small{color:#f7c49d}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{position:sticky;top:0;z-index:2;background:var(--primary-background-color);padding:12px 0}button,input,select,textarea{font:inherit;color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:10px;max-width:100%;min-width:0}button{padding:4px 9px;line-height:1.25;cursor:pointer;min-height:32px}button:hover,button:focus-visible{border-color:var(--fox)}button:disabled{opacity:.45;cursor:not-allowed}button.primary,button.active{background:#ba5625;color:white;border-color:#ff914d}button.danger{color:var(--error-color,#e45)}section,article{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;padding:16px;margin:0 0 12px}section{box-shadow:0 2px 7px #0001}.columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}label{display:flex;flex-direction:column;gap:5px;margin:8px 0;font-weight:500}.check{display:flex;flex-direction:row;align-items:center;gap:8px}.check input{width:auto}input[type=range]{width:100%;accent-color:var(--fox)}a{color:var(--primary-color);text-decoration:underline}article{display:flex;gap:12px;padding:12px;align-items:center}article>div{flex:1;min-width:0}article img{width:64px;height:64px;object-fit:cover;border-radius:9px}p{margin:6px 0;overflow-wrap:anywhere}textarea{width:100%;min-height:72px}details{border-top:1px solid var(--divider-color);padding:12px 0}summary{cursor:pointer;font-weight:600}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--divider-color)}.row>div{min-width:0;flex:1}.row label{margin:0}.art{width:94px;height:94px;border-radius:10px;object-fit:cover}.now{display:flex;gap:12px;align-items:center}.now>div{flex:1;min-width:0}.status{min-height:22px;overflow-wrap:anywhere;color:var(--secondary-text-color)}code{word-break:break-all}.pill{border:1px solid var(--divider-color);padding:3px 9px;border-radius:15px;font-size:12px}iframe{width:100%;height:420px;border:1px solid var(--divider-color);border-radius:10px} @media(max-width:800px){.columns{grid-template-columns:1fr}main{padding:12px}h1{font-size:26px}}";
 const BRAND_STYLE = `
   header { display: flex; align-items: center; gap: 14px; }
   .wordmark { width: clamp(56px, 12vw, 96px); height: auto; border-radius: 10px; }
   .command-copy { margin-top: 6px; }
-  .device-name { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-  .device-row { align-items: flex-start; }
-  .device-row.applied { border-inline-start: 3px solid var(--success-color, #439565); padding-inline-start: 8px; }
-  .device-row.excluded { border-inline-start: 3px solid var(--divider-color); padding-inline-start: 8px; }
+  .device-section > summary { padding: 3px 0 12px; color: var(--primary-color); }
+  .device-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .device-card { display: flex; flex-direction: column; gap: 8px; margin: 0; align-items: stretch; }
+  .device-name { display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+  .device-name strong { font-size: 1rem; line-height: 1.2; }
+  .device-card > select { width: 100%; margin-top: auto; min-height: 36px; padding: 6px 9px; font-weight: 600; }
+  .device-card > select[data-visible="true"] {
+    color: var(--success-color, #237940);
+    border-color: var(--success-color, #237940);
+    background: color-mix(in srgb, var(--success-color, #237940) 9%, var(--card-background-color));
+  }
+  .legacy-player { font-family: "Playwrite AU SA", "Segoe UI", sans-serif; }
+  .legacy-player mini-media-player { display: block; }
   .device-advanced { padding: 6px 0 0; margin-top: 3px; border: 0; font-size: .875rem; }
   .device-advanced label { margin: 5px 0; }
   .device-picker-bar { display: flex; gap: 12px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; }
@@ -26,6 +35,8 @@ const BRAND_STYLE = `
   .players-grid article { margin: 0; }
   .floating-save { position: fixed; right: 20px; bottom: 20px; z-index: 3; box-shadow: 0 2px 10px #0004; }
   .floating-save[hidden] { display: none; }
+  @media (max-width: 920px) { .device-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .device-grid { grid-template-columns: 1fr; } }
   @media (max-width: 480px) {
     .floating-save { bottom: max(14px, env(safe-area-inset-bottom)); right: 12px; }
     .device-picker-bar { gap: 8px; }
@@ -33,7 +44,11 @@ const BRAND_STYLE = `
 `;
 class FoxyFMPanel extends HTMLElement {
   constructor(){super();this.attachShadow({mode:"open"});this.data=null;this.busy=false;this.dirty=false;this.tab="player";this.generation=0;this.settingsDraft=null;this.historyLimit=30;this.nowKey="";this.refreshQueued=false;}
-  set hass(h){this._hass=h;if(this.isConnected&&!this.data&&!this.loading)this.load();}
+  set hass(h) {
+    this._hass = h;
+    for (const card of this.playersArea?.querySelectorAll("mini-media-player") || []) card.hass = h;
+    if (this.isConnected && !this.data && !this.loading) this.load();
+  }
   connectedCallback(){if(this._hass)this.load();}
   disconnectedCallback(){this.generation++;if(this.unsub){this.unsub();this.unsub=null;}clearTimeout(this.timer);this.saveObserver?.disconnect();}
   el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
@@ -44,7 +59,7 @@ class FoxyFMPanel extends HTMLElement {
   field(parent,label,key,value,type="text"){const l=this.el("label",label);const e=this.el("input");e.type=type;e.value=value??"";e.oninput=()=>{this.dirty=true;};l.append(e);parent.append(l);this.inputs[key]=e;return e;}
   select(parent,label,key,value,options){const l=this.el("label",label),s=this.el("select");for(const [id,name] of options){const o=this.el("option",name);o.value=id;s.append(o);}s.value=value||"";s.onchange=()=>{this.dirty=true;if(key==="device"||key==="group")this.drawSelected();};l.append(s);parent.append(l);this.inputs[key]=s;return s;}
   checkbox(parent,label,value,fn){const l=this.el("label",undefined,"check"),e=this.el("input");e.type="checkbox";e.checked=!!value;e.onchange=()=>{fn(e.checked);this.dirty=true;};l.append(e,this.el("span",label));parent.append(l);return e;}
-  cfg(){const s={...(this.settingsDraft||this.data.settings)};for(const k of ["device","group","provider"])if(this.inputs[k])s[k]=this.inputs[k].value;if(this.inputs.volume)s.volume=Number(this.inputs.volume.value);return s;}
+  cfg(){const s={...(this.settingsDraft||this.data.settings)};for(const k of ["device","group","provider","group_wording"])if(this.inputs[k])s[k]=this.inputs[k].value;if(this.inputs.volume)s.volume=Number(this.inputs.volume.value);return s;}
   fields(){const f={...this.data.fields};for(const k of Object.keys(f))if(this.inputs[k])f[k]=this.inputs[k].value;return f;}
   async act(action, payload) {
     if (this.busy) return false;
@@ -176,10 +191,48 @@ class FoxyFMPanel extends HTMLElement {
     this.moveButton.disabled = select.disabled || !select.value;
   }
 
+  loadMiniMediaPlayer() {
+    if (this.miniPlayerLoad || customElements.get("mini-media-player")) return;
+    this.miniPlayerLoad = (async () => {
+      try {
+        const resources = await this._hass.callWS({type: "lovelace/resources"});
+        const matching = resources.find(resource => {
+          if (resource.type !== "module") return false;
+          const url = new URL(resource.url, location.origin);
+          return url.origin === location.origin &&
+            /(?:^|\/)mini-media-player(?:-bundle)?\.js$/.test(url.pathname);
+        });
+        if (matching) await import(new URL(matching.url, location.origin).href);
+      } catch {
+        // An installation without the optional dashboard resource uses Foxy FM's built-in controls.
+      }
+      if (this.playersArea && customElements.get("mini-media-player")) this.drawPlayers();
+    })();
+  }
+
+  legacyPlayer(card, player) {
+    if (!customElements.get("mini-media-player") || !this._hass?.states?.[player.id]) return false;
+    const base = {entity: player.id, group: true, volume_stateless: false, toggle_power: true,
+                  source: "icon", info: "scroll"};
+    const cover = this.el("mini-media-player");
+    cover.setConfig({...base, artwork: "full-cover", hide: {power: true, source: true, name: true,
+      icon: true, info: true, controls: true, volume: true, progress: true}});
+    const controls = this.el("mini-media-player");
+    controls.setConfig({...base, name: player.name, artwork: "none", hide: {power: true, source: true,
+      progress: true, shuffle: player.group, controls: player.group, volume: player.group}});
+    cover.hass = controls.hass = this._hass;
+    card.classList.add("legacy-player");
+    card.append(cover, controls);
+    return true;
+  }
+
   drawPlayers() {
     if (!this.playersArea) return;
     const players = this.visible();
-    const key = JSON.stringify(players);
+    const miniRegistered = Boolean(customElements.get("mini-media-player"));
+    const key = JSON.stringify(players.map(p => miniRegistered && this._hass?.states?.[p.id] && !p.group ?
+      [p.id, p.name, "mini-media-player"] : [p, miniRegistered]));
+
     if (this.playersKey === key) return;
     this.playersKey = key;
     const active = this.shadowRoot.activeElement;
@@ -190,7 +243,12 @@ class FoxyFMPanel extends HTMLElement {
     for (const player of players) {
       const card = this.el("article", undefined, "player-card");
       card.dataset.player = player.id;
-      this.mediaCard(card, player);
+      const legacy = this.legacyPlayer(card, player);
+      if (!legacy) this.mediaCard(card, player);
+      if (legacy && !player.group) {
+        this.playersArea.append(card);
+        continue;
+      }
       const actions = this.el("div", undefined, "actions");
       const send = (control, volume) => this.act("player_control", {target: player.id, control, volume});
       for (const [control, label] of [["resume", "Play"], ["previous", "Previous"], ["pause", "Pause"],
@@ -239,16 +297,19 @@ class FoxyFMPanel extends HTMLElement {
     main.append(section);
     const fields = this.el("div", undefined, "grid");
     section.append(fields);
-    const search = this.field(fields, "Search", "device_search", this.deviceSearch, "search");
-    search.placeholder = "Name or entity ID";
+    const search = this.field(fields, "Search players", "device_search", this.deviceSearch, "search");
+    search.placeholder = "Name, room, model, or entity ID";
     const show = this.select(fields, "Show", "device_filter", this.deviceFilter || "all",
       [["all", "All discovered"], ["visible", "Shown in Foxy FM"], ["hidden", "Hidden"]]);
     const group = this.select(fields, "Group by", "device_group", this.deviceGroup || "type",
-      [["type", "Player type"], ["name", "Name A–Z"]]);
+      [["type", "Player type"], ["area", "Room or area"], ["name", "Name A–Z"]]);
     const bar = this.el("div", undefined, "device-picker-bar");
     section.append(bar);
-    const bulk = this.select(bar, "Matching players", "device_bulk", "",
-      [["", "Choose an action"], ["visible", "Show all matching"], ["hidden", "Hide all matching"]]);
+    const bulkField = this.el("div");
+    bar.append(bulkField);
+    const bulk = this.select(bulkField, "Change visibility for all filtered players", "device_bulk", "",
+      [["", "Choose an action"], ["visible", "Show all filtered players"], ["hidden", "Hide all filtered players"]]);
+    bulkField.append(this.el("small", "Applies to every result below. Select Save selection to apply your changes.", "muted"));
     const actions = this.el("div", undefined, "actions");
     bar.append(actions);
     this.button("Refresh discovery", () => this.refreshDiscovery(), actions);
@@ -273,7 +334,7 @@ class FoxyFMPanel extends HTMLElement {
     const isShown = d => settings.visibility[d.identity] ?? (d.group || (d.kind === "echo" && settings.auto_show));
     const matches = () => this.data.devices.filter(d => {
       const query = search.value.trim().toLowerCase();
-      return [d.name, d.friendly_name, d.id, settings.aliases[d.id]].some(
+      return [d.name, d.friendly_name, d.area, d.model, d.id, settings.aliases[d.id]].some(
         name => name?.toLowerCase().includes(query)) &&
         (show.value === "all" || (show.value === "visible") === d.visible);
     });
@@ -289,31 +350,49 @@ class FoxyFMPanel extends HTMLElement {
     const draw = () => {
       list.replaceChildren();
       const devices = matches();
-      const kinds = group.value === "name" ? [["all", "Players"]] :
-        [["echo", "Echo speakers"], ["group", "Speaker groups"], ["other", "Other media players"]];
-      for (const [kind, name] of kinds) {
-        const rows = devices.filter(d => kind === "all" || d.kind === kind);
-        if (!rows.length) continue;
-        const details = this.el("details");
-        details.open = this.deviceFolds.get(kind) ?? kind !== "other";
-        details.ontoggle = () => this.deviceFolds.set(kind, details.open);
+      const typeNames = {echo: "Echo speakers", group: "Speaker groups", other: "Other media players"};
+      const groups = new Map();
+      for (const device of devices) {
+        const name = group.value === "type" ? typeNames[device.kind] :
+          group.value === "area" ? device.area || "Unassigned" : "Players";
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(device);
+      }
+      for (const [name, rows] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+        const details = this.el("details", undefined, "device-section");
+        const foldKey = group.value + ":" + name;
+        details.open = this.deviceFolds.get(foldKey) ?? true;
+        details.ontoggle = () => this.deviceFolds.set(foldKey, details.open);
         details.append(this.el("summary", name + " · " + rows.length));
+        const grid = this.el("div", undefined, "device-grid");
         for (const device of rows) {
-          const row = this.el("div", undefined, "row device-row " + (isShown(device) ? "applied" : "excluded"));
+          const card = this.el("article", undefined, "device-card");
           const description = this.el("div", undefined, "device-name");
-          description.append(this.el("strong", device.name),
-            this.el("small", [device.name !== device.friendly_name && device.friendly_name,
-              device.id, device.state].filter(Boolean).join(" · "), "muted"));
-          row.append(description);
-          this.checkbox(row, "Show", isShown(device), value => {
-            settings.visibility[device.identity] = value;
-            row.classList.toggle("applied", value);
-            row.classList.toggle("excluded", !value);
-            changed();
-          });
+          description.append(this.el("strong", device.name));
+          const metadata = [device.area, typeNames[device.kind], device.model].filter(Boolean);
+          if (device.friendly_name && device.friendly_name !== device.name) metadata.unshift(device.friendly_name);
+          description.append(this.el("small", metadata.join(" · "), "muted"),
+            this.el("small", device.id, "muted"));
+          card.append(description);
           if (device.alexa) this.deviceOptions(description, device, settings, changed);
-          details.append(row);
+          const visibility = this.el("select");
+          visibility.setAttribute("aria-label", "Visibility for " + device.name);
+          for (const [value, label] of [["true", "Shown in Foxy FM"], ["false", "Hidden in Foxy FM"]]) {
+            const option = this.el("option", label);
+            option.value = value;
+            visibility.append(option);
+          }
+          visibility.value = String(isShown(device));
+          visibility.dataset.visible = visibility.value;
+          visibility.onchange = () => {
+            settings.visibility[device.identity] = visibility.value === "true";
+            visibility.dataset.visible = visibility.value;
+            changed();
+          };
+          card.append(visibility);
+          grid.append(card);
         }
+        details.append(grid);
         list.append(details);
       }
       if (!devices.length) list.append(this.el("p", "No matching players."));
@@ -379,6 +458,9 @@ class FoxyFMPanel extends HTMLElement {
     main.append(section);
     section.append(this.el("h2", "Playback preferences"));
     this.field(section, "Alexa music provider phrase", "provider", settings.provider);
+    this.select(section, "Speaker group request wording", "group_wording", settings.group_wording,
+      [["destination_first", "Group before music provider"], ["provider_first", "Music provider before group"]]);
+    section.append(this.el("small", "Match how you ask Alexa to play on your groups. Use your exact music provider name above."));
     this.checkbox(section, "Let the Apple Music Shortcut start playback", settings.autoplay, value => settings.autoplay = value);
     section.append(this.el("small", "When off, a share only loads track details. When on, the Shortcut can start playback by sending play=true."));
     this.checkbox(section, "Show newly discovered Echo speakers automatically", settings.auto_show, value => settings.auto_show = value);
@@ -403,6 +485,7 @@ class FoxyFMPanel extends HTMLElement {
       this.playersArea = this.el("div", undefined, "players-grid");
       section.append(this.playersArea);
       main.append(section);
+      this.loadMiniMediaPlayer();
       this.drawPlayers();
     }
     if (this.tab === "devices") this.deviceSelection(main);

@@ -59,7 +59,7 @@ def parse_apple(html, url):
         raise ValueError("Apple Music returned no usable metadata.")
     return fields
 
-def play_command(fields, provider, group=""):
+def play_command(fields, provider, group="", *, group_wording="destination_first"):
     raw = clean(fields.get("command"),1000)
     if raw:
         return raw
@@ -76,7 +76,11 @@ def play_command(fields, provider, group=""):
         raise ValueError("Enter a playlist, artist, or a song/album with artist.")
     provider = clean(provider) or "Apple Music"
     if group:
-        return f"{command} from {provider} on the {group} group"
+        if group_wording == "provider_first":
+            return f"{command} from {provider} on the {group} group"
+        if artist and not (song or album or playlist):
+            command = f"Play music from {artist}"
+        return f"{command} on the {group} from {provider}"
     return f"{command} on {provider}"
 
 def slug(value):

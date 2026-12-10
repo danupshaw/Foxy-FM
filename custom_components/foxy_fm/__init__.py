@@ -12,6 +12,7 @@ from homeassistant.components import frontend, panel_custom, webhook, websocket_
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er, device_registry as dr
 from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -21,11 +22,11 @@ from homeassistant.helpers.storage import Store
 from .model import FIELDS, LIMIT, clean, apple_url, parse_apple, play_command, lyric_links, add_history, safe_art, import_history, track_key, timestamp, player_kind, stable_visibility, transport_service, observed_group
 
 DOMAIN = "foxy_fm"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 PANEL = "foxy-fm"
 STATIC = f"/foxy_fm_static/{VERSION}"
 EVENT = "foxy_fm_updated"
-DEFAULTS = {"provider":"Apple Music","device":"","group":"","volume":30,"autoplay":False,"logging":True,"aliases":{},"members":{},"visibility":{},"kinds":{},"auto_show":True}
+DEFAULTS = {"provider":"Apple Music","group_wording":"destination_first","device":"","group":"","volume":30,"autoplay":False,"logging":True,"aliases":{},"members":{},"visibility":{},"kinds":{},"auto_show":True}
 UNAVAILABLE = {"unknown","unavailable"}
 CONTROL_FEATURES = {
     "pause": MediaPlayerEntityFeature.PAUSE,
@@ -86,6 +87,7 @@ class Runtime:
         settings=self.data["settings"]
         discovered={}
         registry=er.async_get(self.hass)
+        areas=ar.async_get(self.hass)
         devices=dr.async_get(self.hass)
         new_ids={}
         for e in registry.entities.values():
@@ -103,6 +105,8 @@ class Runtime:
                 for gid,members in settings["members"].items():
                     settings["members"][gid]=[eid if x==old else x for x in members]
             d=devices.async_get(e.device_id) if e.device_id else None
+            area_id = e.area_id or (d.area_id if d else None)
+            area = areas.async_get_area(area_id) if area_id else None
             st=self.hass.states.get(eid)
             attr=st.attributes if st else {}
             alias=settings["aliases"].get(eid)
@@ -113,7 +117,8 @@ class Runtime:
             if eid in settings["members"] and e.platform=="alexa_media": kind="group"
             label=alias or name
             command_name=alias or clean(d.name if d else "") or name
-            discovered[eid]={"id":eid,"identity":identity,"name":label,"friendly_name":name,"command_name":command_name,"kind":kind,"platform":e.platform,"group":kind=="group","alexa":e.platform=="alexa_media","visible":stable_visibility(settings,identity,kind)}
+            discovered[eid]={"id":eid,"identity":identity,"name":label,"friendly_name":name,"command_name":command_name,"area":area.name if area else "",
+                "model":clean(d.model if d else ""),"kind":kind,"platform":e.platform,"group":kind=="group","alexa":e.platform=="alexa_media","visible":stable_visibility(settings,identity,kind)}
         self.identities.update(new_ids)
         self.data["identities"]=self.identities
         self.data["names"]=self.names
@@ -241,6 +246,8 @@ class Runtime:
             raise ValueError("Invalid volume or toggle.")
         if any(not isinstance(cfg[k],str) for k in ("provider","device","group")) or not clean(cfg["provider"]) or len(cfg["provider"])>100:
             raise ValueError("Invalid provider or target.")
+        if cfg["group_wording"] not in ("destination_first", "provider_first"):
+            raise ValueError("Choose a group playback wording.")
         if not isinstance(cfg["aliases"],dict) or len(cfg["aliases"])>200 or not isinstance(cfg["members"],dict) or len(cfg["members"])>100:
             raise ValueError("Invalid alias or membership mapping.")
         if not isinstance(cfg["visibility"],dict) or len(cfg["visibility"])>2000 or any(type(v) is not bool or not isinstance(k,str) for k,v in cfg["visibility"].items()):
@@ -267,13 +274,19 @@ class Runtime:
         reported = state.attributes.get("group_members") if state else None
         return set(reported or ()) | set(self.data["settings"]["members"].get(group, ()))
 
-    def group_relay(self, group, preferred="", *, prefer_member=False):
+    def group_relay(self, group, preferred="", *, prefer_member=False, playback_state=None):
         echoes = {
             eid for eid, player in self.devices.items()
             if player["kind"] == "echo"
             and (state := self.hass.states.get(eid)) and state.state not in UNAVAILABLE
         }
         members = sorted(self.group_members(group) & echoes)
+        if playback_state is not None:
+            if not members:
+                raise ValueError("Confirm an available member Echo in Device Selection → Alexa options for this group.")
+            return min(members, key=lambda eid: (
+                self.hass.states.get(eid).state != playback_state, eid != preferred, eid
+            ))
         if preferred in members or (preferred in echoes and not prefer_member):
             return preferred
         if members:
@@ -291,8 +304,9 @@ class Runtime:
         group_commands = {"pause": "pause music", "resume": "resume music", "stop": "stop music",
                           "next": "play next track", "previous": "play previous track"}
         if player["group"]:
-            group = player["command_name"]
-            await self.voice(self.group_relay(target, relay), f"{group_commands[action]} on the {group} group")
+            playback_state = "paused" if action == "resume" else "playing"
+            echo = self.group_relay(target, relay, playback_state=playback_state)
+            await self.voice(echo, group_commands[action])
         elif self.supports(target, CONTROL_FEATURES[action]):
             await self.service(transport_service(action), target)
         else:
@@ -373,15 +387,13 @@ class Runtime:
             group_name = self.target(device, group)
             if self.devices[device]["kind"] != "echo":
                 raise ValueError("Song and Alexa voice playback require an Echo. Use native transport for other players.")
-            command = play_command(fields, cfg["provider"], group_name)
-            if action == "play" and not fields.get("command"):
-                if group_name:
-                    await self.set_volume(group, volume, device)
-                elif self.supports(device, MediaPlayerEntityFeature.VOLUME_SET):
-                    current = self.hass.states.get(device).attributes.get("volume_level")
-                    if current != volume / 100:
-                        await self.set_volume(device, volume)
-                        await asyncio.sleep(1)
+            command = play_command(fields, cfg["provider"], group_name, group_wording=cfg["group_wording"])
+            if (action == "play" and not group_name and not fields.get("command")
+                    and self.supports(device, MediaPlayerEntityFeature.VOLUME_SET)):
+                current = self.hass.states.get(device).attributes.get("volume_level")
+                if current != volume / 100:
+                    await self.set_volume(device, volume)
+                    await asyncio.sleep(1)
             await self.voice(device, command)
         elif action == "volume":
             await self.set_volume(target, volume, device)

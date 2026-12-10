@@ -1,7 +1,6 @@
-# Foxy FM 0.2.1
+# Foxy FM 0.2.2
 
-- Restored the sidebar icon and added the radio DJ wordmark.
-- Made controls and history rows more compact. Load a track from History into Controls without starting playback.
-- Added Device Selection with search, bulk show or hide, and a floating Save selection button. Players shows each selected device, its current track, and its playback and volume controls.
-- Moved the destination picker into Music controls and restored Alexa voice commands for speaker-group transport.
-- Clarified Save without playing and Apple Music Shortcut autoplay. Replaced the direct Musixmatch link with a web search for the track and artist.
+- Group Stop, Pause, and Resume now send a short playback command to a member Echo. Group playback supports two word orders in Settings.
+- Device Selection now uses a grid of player cards with a visibility menu on each card. Bulk actions explain which players they affect.
+- The Players page uses the original Foxy FM Mini Media Player layout when the dashboard resource is installed. Built-in controls are available on other installations.
+- The Foxy FM icon now has transparent corners.

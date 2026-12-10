@@ -10,6 +10,12 @@
 - Publish numbered GitHub releases for installation and updates via Marketplace's custom repository URL. Do not submit Foxy FM to the searchable/default Marketplace catalog or initiate public catalog discovery/listing until the maintainer explicitly approves that change.
 - Keep original YAML installation and household data separate from public integration code. Never include private listening history, household names, credentials, or private webhook URLs in release artifacts.
 
+## 0.2.2 — group commands and player layout
+
+- Verify short transport commands on active groups and group playback with both available word orders.
+- Retest difficult individual and group track requests with the exact provider name Alexa recognizes.
+- Verify the original Mini Media Player layout with the optional resource installed and built-in player controls without it.
+
 ## 0.2.1 — playback controls and device selection
 
 - Verify the sidebar, integration artwork, history track loading, destination selection, and Players controls on desktop and mobile.

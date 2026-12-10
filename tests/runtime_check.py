@@ -22,15 +22,32 @@ async def main():
         assert r.data["settings"]["visibility"]=={} and r.data["settings"]["auto_show"] is True
         r.changed=Mock()
         r.devices={eid:{"id":eid,"kind":kind,"group":kind=="group","name":name,"command_name":name,"visible":True} for eid,kind,name in [("media_player.a","echo","A"),("media_player.b","echo","B"),("media_player.g","group","Group")]}
+        r.data["settings"]["members"]["media_player.g"] = ["media_player.b"]
         cfg=dict(r.data["settings"],group="media_player.g")
         await r.playback("stop", cfg, r.data["fields"])
         assert hass.services.async_call.call_args.args == (
             "media_player", "play_media",
-            {"entity_id": "media_player.a", "media_content_type": "custom",
-             "media_content_id": "stop music on the Group group"},
+            {"entity_id": "media_player.b", "media_content_type": "custom",
+             "media_content_id": "stop music"},
         )
         await r.playback("next", cfg, r.data["fields"])
-        assert r.last_command["command"] == "play next track on the Group group"
+        assert r.last_command["command"] == "play next track"
+        await r.playback("pause", cfg, r.data["fields"])
+        assert r.last_command["target"] == "media_player.b" and r.last_command["command"] == "pause music"
+        await r.playback("resume", cfg, r.data["fields"])
+        assert r.last_command["target"] == "media_player.b" and r.last_command["command"] == "resume music"
+        started = hass.services.async_call.call_count
+        await r.playback("play", cfg, r.data["fields"])
+        assert hass.services.async_call.call_count == started + 1
+        assert r.last_command["command"].endswith("on the Group from Apple Music")
+        r.data["settings"]["members"].clear()
+        try:
+            await r.playback("stop", cfg, r.data["fields"])
+        except ValueError as error:
+            assert "member Echo" in str(error)
+        else:
+            raise AssertionError("Group stop must not target an unconfirmed Echo")
+        r.data["settings"]["members"]["media_player.g"] = ["media_player.b"]
         await r.playback("stop", dict(cfg, group=""), r.data["fields"])
         assert hass.services.async_call.call_args.args[1] == "media_stop"
         await r.playback("move", dict(cfg, group=""), r.data["fields"], "media_player.b")
