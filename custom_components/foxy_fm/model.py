@@ -67,7 +67,7 @@ def play_command(fields, provider, group=""):
     if playlist:
         command = f"Play the {playlist} playlist"
     elif song and artist:
-        command = f"Play the song {song} by {artist}"
+        command = f"Play the song {song} by {artist}" + (f" from the album {album}" if album else "")
     elif album and artist:
         command = f"Play the album {album} by {artist}"
     elif artist and not (song or album):
@@ -84,7 +84,46 @@ def slug(value):
 def lyric_links(title,artist):
     a,t = slug(artist),slug(title)
     return ("https://genius.com/"+a+"-"+t+"-lyrics",
-            "https://www.musixmatch.com/lyrics/"+a+"/"+t)
+            "https://www.musixmatch.com/search/"+quote(clean(artist)+" "+clean(title),safe=""))
+
+def player_kind(platform, model, model_id, override=""):
+    """Provider hardware metadata, never the entity's display name."""
+    if platform != "alexa_media":
+        return "other"
+    if override in ("echo","group","other"):
+        return override
+    model = clean(model).casefold()
+    if model_id == "A3C9PE6TNYLTCH" or "speaker group" in model or "multi-room" in model or "stereo pair" in model:
+        return "group"
+    # The platform exposes Alexa-enabled devices, not exclusively Echo speakers.
+    if any(s in model for s in ("echo","wiim","sonos","alexa","polk","bose")) and not any(s in model for s in ("app","web","mobile","phone")):
+        return "echo"
+    return "other"
+
+def stable_visibility(settings, identity, kind):
+    return settings.get("visibility",{}).get(identity,kind=="group" or (kind=="echo" and settings.get("auto_show",True)))
+
+def transport_service(action):
+    return {"pause":"media_pause","resume":"media_play","stop":"media_stop","next":"media_next_track","previous":"media_previous_track"}[action]
+
+def observed_group(eid, states, devices, manual):
+    """Trust explicit membership or provider-reported group membership, not selected group."""
+    state = states.get(eid)
+    if not state:
+        return eid
+    members = state.attributes.get("group_members") or []
+    for gid in dict.fromkeys([*members,*manual]):
+        if gid not in devices or not devices[gid]["group"] or gid==eid:
+            continue
+        group = states.get(gid)
+        if not group or group.state!="playing":
+            continue
+        if eid not in (manual.get(gid) or []) and eid not in (group.attributes.get("group_members") or []) and gid not in members:
+            continue
+        if all(clean(group.attributes.get(k)).casefold()==clean(state.attributes.get(k)).casefold() for k in ("media_title","media_artist")):
+            return gid
+    return eid
+
 
 def timestamp(value):
     try:

@@ -1,9 +1,8 @@
-# Foxy FM 0.1.0 — first integration test release
+# Foxy FM 0.2.0 — controls, discovery and reliability
 
-- New standalone sidebar music controller with Echo discovery, individual and group playback, volume and transport controls.
-- Apple Music URL import and optional Shortcut autoplay using one private local webhook.
-- Event-driven playback history, private storage, history import, and track loading without playback.
-- Replaces internal MQTT, shell commands and generated HTML with native Python and a lightweight browser panel.
-- Settings and history are saved separately from the integration code.
-- This is an initial test build. Actual Alexa playback, group behavior, metadata responses, and migration on a live installation still require verification.
-- Keep existing Foxy FM packages until migration tests pass. Do not import the old household configuration into a new installation.
+- Redesigned Controls page with warm fox styling, selected-player artwork, volume slider, transport controls, Now Playing and last-command diagnostics.
+- Added previous/next track, explicit source-to-destination music transfer, and native group transport when supported.
+- Automatically recognize Alexa speaker groups using provider device metadata, not entity names. New Settings page lets you show/hide Echo devices, groups and other media players, with optional aliases and group membership controls.
+- Improved live refresh, friendly-name recovery after restart, bounded group event batching and Musixmatch search links. History and existing webhook/settings are preserved.
+- Renamed Save selection to Remember defaults; saves preferences without playback. Song commands can include an optional album hint.
+- Update and restart Home Assistant; keep your original YAML installation until migration is verified. Real Alexa move/stop behavior, exact catalog matching and lyrics-site availability still need live testing. Final selected DJ artwork is pending approval.

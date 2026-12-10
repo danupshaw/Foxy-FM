@@ -12,7 +12,7 @@
 
 ## 0.2.0 — automatic discovery, player selection, live compatibility and migration
 
-### First-install feedback — queued for next update (2026-12-09)
+### First-install feedback — implementation in 0.2.0; live retest pending (2026-12-09)
 - Restore the richness and polish of the original Foxy FM dashboard rather than treating the minimal 0.1.0 panel as the target design. Review the private Foxy FM OG dashboard export and original functionality, then use them as the visual and functional benchmark for the next update: preserve the original layout intent, control depth, now-playing displays, artwork, history and lyrics experience where practical, and integrate the new media-player settings. Modernize rather than simplify away established functionality; document any unavoidable differences. Keep the interface responsive and lightweight, without unnecessary polling or dependencies.
 - When the maintainer selects the final Foxy FM DJ fox artwork in the dedicated icon conversation, use that approved artwork as the default repository and integration icon, including supported Marketplace branding assets. Do not choose or replace the default before that selection. Verify recognition at small sizes.
 - Replace the sidebar music-note icon with a recognizable fox icon; verify support in the Home Assistant frontend and appearance at sidebar scale. Keep the sidebar icon distinct from the full branded artwork if the frontend requires a supported icon identifier.
@@ -28,6 +28,11 @@
 - Confirm group membership from supported Alexa metadata where available; deduplicate in either arrival order, retain independent simultaneous playback, avoid pause/resume and startup false logs.
 - Import and compare old history; verify restart/update retention; document cutover and remove obsolete scripts, helpers, repair notices and public www runtime files only after backup and user approval.
 - Improve inline lyrics viewing where providers allow embedding, with safe external-link fallback. Restore distinctive Foxy visual styling and selected-player live status.
+
+### 0.2.0 follow-up verification
+- Verify group stop, previous/next, individual transfer, friendly names across restart, immediate Now Playing even when history is disabled, Musixmatch search and difficult song matching. Verify visibility, automatic discovery, and native non-Alexa controls. Confirm settings/history persistence through upgrade.
+- Compare original dashboard side by side; remaining visual parity, inline lyrics and polished branding are still open. Final DJ artwork awaits explicit selection. No catalog submission.
+- Keep privacy remediation as the next priority after functioning-version verification; no historical rewrite in this release.
 
 ## Priority milestone — public repository privacy cleanup (immediately after first functioning integration)
 - Begin as soon as a functioning Foxy FM integration is verified on a live Home Assistant installation; do not defer until 1.0.0 or the later optimization milestones.

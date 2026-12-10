@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Unit, syntax and package checks
         run: |
           python3 -m unittest discover -s tests -v
@@ -27,6 +28,9 @@ jobs:
       - name: Import against target Home Assistant Core
         run: |
           docker run --rm -v "$PWD/custom_components:/config/custom_components:ro" -e PYTHONPATH=/config --entrypoint python ghcr.io/home-assistant/home-assistant:2026.12.1 -c 'from custom_components.foxy_fm import async_setup, async_setup_entry, async_unload_entry; from custom_components.foxy_fm.config_flow import FoxyFMConfigFlow'
+      - name: Runtime and populated-store upgrade regression
+        run: |
+          docker run --rm -v "$PWD:/work:ro" -e PYTHONPATH=/work --entrypoint python ghcr.io/home-assistant/home-assistant:2026.12.1 /work/tests/runtime_check.py
   publish:
     needs: validate
     runs-on: ubuntu-latest
